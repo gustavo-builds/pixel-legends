@@ -69,7 +69,7 @@ const CHAO = `varying vec3 w,n;varying float l;void main(){vec3 m=normalize(n);f
 // Na rodovia tudo isso fica 'larg' vezes mais largo, e b.w guarda 10 + a faixa do tracado de corrida (a borracha escura que mostra por onde ir). l negativo = dentro do tunel
 // cones e barreiras: a cor da peca com tres tons de luz
 const OBRA = `varying vec3 w,n,tom;void main(){vec3 m=normalize(n);float v=max(dot(m,sol),0.)*.75+m.y*.18+.22;v=mix(v,.45+m.y*.15,chuva);vec3 c=tom*mix(vec3(.84,.80,.88),vec3(1.),dg(.34,v))*mix(1.,1.06,dg(.72,v));o0=vec4(noAr(nublado(c),w),1.);}`
-const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec4 marcos;vec3 q;vec4 b;${ESPELHO}${LAMPADAS}
+const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec4 marcos,recuo,mirante,boca;vec3 q;vec4 b;${ESPELHO}${LAMPADAS}
  float mo_;float fx(float c,float m){float a=fwidth(q.x)*.8;return 1.-smoothstep(m-a,m+a,abs(q.x-c));}
  void main(){q=vec3(q_.x/larg,q_.yz);b=vec4(b_.xy/larg,b_.z,b_.w*(1.-rod));float tun=clamp(-l,0.,1.);mo_=molhado*(1.-.9*smoothstep(0.,.5,tun));vec3 m=normalize(n);float a=abs(q.x),W=q.x>0.?b.y:b.x,g=rd(w.xz*.7),f=rd(w.xz*2.6),D=longeDe(w),perto=1.-smoothstep(16.,60.,D);
  float v=max(dot(m,sol),0.)*max(l,0.)*1.5+(g-.5)*.08;v=mix(v,.46+(g-.5)*.3,chuva);float bate=ms(.35,v),dentro=mix(.78,1.,bate);
@@ -83,16 +83,19 @@ const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec4 
  // na ponte o piso e de concreto, com uma emenda a cada 8 m
  float em=abs(fract(q.y/8.)-.5)*8.,fe0=fwidth(q.y);asf=mix(asf,mix(asf,mix(cal0,cal1,bate),.34),b.w);asf=mix(asf,asfalto0*.8,b.w*(1.-smoothstep(.05,.05+fe0,4.-em))*.8);
  // acostamento e area de escape: onde o guard-rail se afasta, listras na diagonal
- float ac=dg(6.6,a),esc=smoothstep(8.4,9.4,W)*dg(7.15,a);asf=mix(asf,mix(asf,mix(mix(cal0,cal1,bate),mix(asfalto1,cal0,bate*.7+(g-.5)*.5),rod),mix(.30,.72,rod)),ac*(1.-b.w));
- float t0=(q.y+a*1.25)/4.6,ft=fwidth(t0),li=1.-smoothstep(.12-ft,.12+ft,abs(fract(t0)-.5));asf=mix(asf,linha*dentro,li*esc*(1.-dg(W-.35,a))*(1.-smoothstep(.22,.5,ft))*.62);
+ vec4 rq=q.y>5500.?mirante:recuo;float ax_=abs(q_.x),rc=step(rq.x-32.,q.y)*step(q.y,rq.y+32.)*step(0.,q_.x*rq.z)*step(8.4,ax_),bl=max(step(boca.x,q.y)*step(q.y,boca.y),step(boca.z,q.y)*step(q.y,boca.w))*step(0.,-q_.x*recuo.z),bc=bl*step(8.4,ax_); /* rc = vaga do recuo ou do mirante; bl, bc = a boca da estrada do mirante */
+ float ac=dg(6.6,a),esc=smoothstep(8.4,9.4,W)*dg(7.15,a);asf=mix(asf,mix(asf,mix(mix(cal0,cal1,bate),mix(asfalto1,cal0,bate*.7+(g-.5)*.5),rod),mix(.30,.72,rod)),ac*(1.-b.w)*(1.-bc));
+ float t0=(q.y+a*1.25)/4.6,ft=fwidth(t0),li=1.-smoothstep(.12-ft,.12+ft,abs(fract(t0)-.5));asf=mix(asf,linha*dentro,(1.-max(rc,bc))*li*esc*(1.-dg(W-.35,a))*(1.-smoothstep(.22,.5,ft))*.62);
  // pintura: dupla amarela no meio, tracejado entre as faixas, linha cheia na beira
  float fy=fwidth(q.y)/9.,tr=smoothstep(.0,fy+.001,fract(q.y/9.))*(1.-smoothstep(.40-fy,.40+fy,fract(q.y/9.)));
- float tA=mix(max(fx(.17,.07),fx(-.17,.07)),fx(0.,.10)*mix(tr,.4,smoothstep(.12,.4,fy)),rod),tB=max(max(fx(3.3,.075),fx(-3.3,.075))*(1.-rod)*mix(tr,.4,smoothstep(.12,.4,fy)),max(fx(6.1,.09),fx(-6.1,.09)));asf=mix(asf,amarela*dentro,tA);asf=mix(asf,linha*dentro,tB);refle_=.10*max(tA,tB)*(1.-.75*molhado);
- if(rod>.5){float y3=abs(fract(q.y/9.+.2)-.5)*9.,ol=(1.-smoothstep(.09+.3*corre,.09+.3*corre+fy*9.,4.5-y3))*(1.-smoothstep(60.,150.,D));asf=mix(asf,mix(linha,vec3(1.),.4)*dentro,ol*max(fx(5.84,.06),fx(-5.84,.06)));asf=mix(asf,mix(amarela,vec3(1.),.35)*dentro,ol*max(fx(.20,.05),fx(-.20,.05)));}
+ float tA=mix(max(fx(.17,.07),fx(-.17,.07)),fx(0.,.10)*mix(tr,.4,smoothstep(.12,.4,fy)),rod),tB=max(max(fx(3.3,.075),fx(-3.3,.075))*(1.-rod)*mix(tr,.4,smoothstep(.12,.4,fy)),max(max(fx(6.1,.09),fx(-6.1,.09))*(1.-bl*step(.45,fract(q.y/4.))),bc*step(12.,W*larg)*(1.-smoothstep(.09,.09+fwidth(ax_),abs(ax_-W*larg+2.64)))));asf=mix(asf,amarela*dentro,tA);asf=mix(asf,linha*dentro,tB);refle_=.10*max(tA,tB)*(1.-.75*molhado);
+ if(rod>.5){float y3=abs(fract(q.y/9.+.2)-.5)*9.,ol=(1.-smoothstep(.09+.3*corre,.09+.3*corre+fy*9.,4.5-y3))*(1.-smoothstep(60.,150.,D));asf=mix(asf,mix(linha,vec3(1.),.4)*dentro,ol*(1.-bl)*max(fx(5.84,.06),fx(-5.84,.06)));asf=mix(asf,mix(amarela,vec3(1.),.35)*dentro,ol*max(fx(.20,.05),fx(-.20,.05)));}
+ // o recuo: linha da beira tracejada e vagas inclinadas
+ if(rc>0.){float yv=(q.y+ax_*.57735)/3.7,fv=fwidth(yv),fx_=fwidth(ax_),va=step(rq.x+9.,q.y+ax_*.57735-8.)*step(q.y+ax_*.57735-8.,rq.y-2.),l1=(1.-smoothstep(.019,.019+fv,abs(fract(yv)-.5)))*step(15.5,ax_)*step(ax_,21.5)*va*(1.-smoothstep(.2,.6,fv)),l2=(1.-smoothstep(.09,.09+fx_,abs(ax_-8.95)))*step(.42,fract(q.y/3.)),l3=(1.-smoothstep(.11,.11+fx_,abs(ax_-21.3)))*step(.2,fract(yv+.5))*step(fract(yv+.5),.8)*va;asf=mix(asf,linha*dentro,max(max(l1,l2),l3)*.85);}
  // zebra vermelha e creme por dentro das curvas
- float ze=step(mix(.0100,.0030,rod),sign(q.x)*b.z)*dg(6.32,a)*(1.-dg(7.05,a)),fz=fwidth(q.y)/3.2,zc=fract(q.y/3.2);asf=mix(asf,mix(disco*.92,linha,mix(step(.5,zc),.5,smoothstep(.25,.6,fz)))*dentro,ze);
+ float ze=step(mix(.0100,.0030,rod),sign(q.x)*b.z)*dg(6.32,a)*(1.-dg(7.05,a))*(1.-bl),fz=fwidth(q.y)/3.2,zc=fract(q.y/3.2);asf=mix(asf,mix(disco*.92,linha,mix(step(.5,zc),.5,smoothstep(.25,.6,fz)))*dentro,ze);
  // chegada (xadrez) e largada
- float ch=min(q.y,marcos.x-q.y);vec2 qx=floor(vec2(q.x,q.y+8.)/.8);asf=mix(asf,mix(tinta,linha,mod(qx.x+qx.y,2.))*dentro,step(abs(ch),1.6)*step(a,6.));asf=mix(asf,linha*dentro,step(abs(q.y-marcos.y),.28)*step(a,6.));
+ float ch=min(q.y,marcos.x-q.y);vec2 qx=floor(vec2(q.x,q.y+8.)/.8);asf=mix(asf,mix(tinta,linha,mod(qx.x+qx.y,2.))*dentro,step(abs(ch),1.6)*step(a,6.)*(1.-rod));asf=mix(asf,linha*dentro,step(abs(q.y-marcos.y),.28)*step(a,6.)*(1.-rod)); /* na rodovia nao ha linha pintada: quem marca a chegada sao os carros parados (plateia.js) */
  // agua: chapa clara do ceu, com o contorno das pocas
  vec3 pc=mix(poca,mix(nubB,vec3(1.),.12),chuva);if(mo_>.01){vec3 vm=normalize(w-cameraPosition),r2=vec3(vm.x,abs(vm.y),vm.z);float cp=copas(q.xy+vec2(0.,(f-.5)*.8),r2)*(1.-.7*b.w),lim_=mo_*(1.-dg(6.9,a));asf*=1.-.34*mo_;asf=mix(asf,pc*mix(1.,.52,cp),lim_*min(.70,.06+.94*pow(1.-r2.y,6.)));} // pelicula por igual: quanto mais longe, mais espelho; as arvores entram em colunas
  vec2 cel=floor(w.xz*3.4);float t=fract(tempo*1.6+h1(cel)*9.),an=1.-smoothstep(.035,.065,abs(length(fract(w.xz*3.4)-.5)-t*.42));asf=mix(asf,pc,an*(1.-t)*step(.25,h1(cel+floor(tempo*1.6+h1(cel)*9.)))*chuva*.8*(1.-smoothstep(9.,24.,D)));
@@ -147,7 +150,7 @@ uniform sampler2D foto;varying vec2 uf;
 #endif
 uniform vec3 tint;uniform float acesa,claro,opaco;uniform vec4 clarao,fogo,luzPlaca;uniform vec3 fogoCor;varying vec3 w,n,ob;varying float ao;
 #ifdef LENTE
-varying vec4 lz;uniform vec3 pf;
+varying vec4 lz;varying float ld;uniform vec3 pf,sl;
 #endif
  void main(){float brilha=0.;vec3 V=normalize(cameraPosition-w),m=normalize(n);if(dot(m,V)<-.12)m=-m;
  // desenho vetorial: cada peca tem UMA cor cheia e um segundo tom da mesma cor (o amarelo vira mostarda) nos vaos e no que olha para baixo. Nada depende da camera, por isso nada reflete
@@ -161,7 +164,7 @@ varying vec4 lz;uniform vec3 pf;
 #elif TIPO==2
  b=vec3(.216,.310,.369);
 #elif TIPO==3 && defined(LENTE)
- {float a=clamp(acesa,0.,1.),nuc=(1.-smoothstep(.50,.62,length(lz.xy/lz.zw)*.8))*smoothstep(.35,.7,a);
+ {float lw=ld>0.?sl.x:ld<0.?sl.y:1.,a=clamp(acesa*mix(sl.z,1.,lw),0.,1.),nuc=(1.-smoothstep(.50,.62,length(lz.xy/lz.zw)*.8))*smoothstep(.35,.7,a);
 #if LENTE==3
  a=clamp((pf.y+pf.x*step(0.,lz.x))*.45,0.,1.);nuc=0.;
 #endif
@@ -169,14 +172,14 @@ varying vec4 lz;uniform vec3 pf;
 #if LENTE==4
  {vec2 u=lz.xy/lz.zw;float r=length(u),af=fwidth(r)*.7+.004,centro=1.-smoothstep(.46-af,.46+af,r);bool grande=lz.z>.080;
  if(lz.z>lz.w*2.5){a=clamp(pf.y*.8,0.,1.);b=mix(vec3(.55,.05,.08),vec3(1.,.27,.20),a);}
- else{float q=pf.x*(grande?.85:1.)+(grande?pf.y*.8:0.),k=grande?pf.y*.9:pf.z,quente=exp(-pow((r-.70)/.12,2.));
+ else{float q=pf.x*(grande?.85:1.)+(grande?pf.y*.8:0.),k=grande?pf.y*.9:(pf.z*lw),quente=exp(-pow((r-.70)/.12,2.));
   vec3 anel=mix(vec3(.50,.05,.09),vec3(1.,.20,.13),smoothstep(.12,.75,q));anel=mix(anel,vec3(1.,.62,.36),quente*smoothstep(.35,1.,q)*.75);
   vec3 miolo=grande?mix(vec3(.74,.13,.11),vec3(1.,.46,.32),smoothstep(.1,.9,k)):mix(vec3(.80,.36,.12),vec3(1.,.74,.20),smoothstep(.1,.9,k));
   b=mix(anel,miolo,centro);a=mix(clamp(q,0.,1.),clamp(k,0.,1.),centro);
   float aro=max(smoothstep(.91-af,.91+af,r),smoothstep(.43-af,.43+af,r)*(1.-smoothstep(.52-af,.52+af,r)));b=mix(b,vec3(.12,.05,.08),aro);a*=1.-aro;}
  brilha=a;}
 #elif LENTE==6
- {vec2 u=lz.xy/lz.zw;float af=fwidth(u.y)*.7+.004,ci=smoothstep(.44-af,.44+af,u.y),ba=1.-smoothstep(-.28-af,-.28+af,u.y),me=(1.-ci)*(1.-ba),g=ba*(1.-smoothstep(-.46,-.42,u.x)),q=clamp(ba*(1.-g)*(pf.x*.7+pf.y*.8)+ci*pf.y*.9,0.,1.),k=me*smoothstep(.1,.9,pf.z);
+ {vec2 u=lz.xy/lz.zw;float af=fwidth(u.y)*.7+.004,ci=smoothstep(.44-af,.44+af,u.y),ba=1.-smoothstep(-.28-af,-.28+af,u.y),me=(1.-ci)*(1.-ba),g=ba*(1.-smoothstep(-.46,-.42,u.x)),q=clamp(ba*(1.-g)*(pf.x*.7+pf.y*.8)+ci*pf.y*.9,0.,1.),k=me*smoothstep(.1,.9,(pf.z*lw));
  b=mix(mix(vec3(.62,.07,.11),vec3(1.,.27,.20),q),mix(vec3(.88,.43,.13),vec3(1.,.77,.24),k),me)*(1.-.22*g);b=mix(b,vec3(.34,.06,.09),max(1.-smoothstep(.02,.05+af,abs(u.y-.44)),1.-smoothstep(.02,.05+af,abs(u.y+.28))));a=max(q,k);brilha=a;}
 #elif LENTE==8 || LENTE==9 || LENTE==11
  {vec2 u=lz.xy/lz.zw;float r=length(u),af=fwidth(r)*.7+.004,q=clamp(pf.x*.62+pf.y*.8,0.,1.),nu=(1.-smoothstep(.34,.46,r))*smoothstep(.55,.95,q);
@@ -236,9 +239,9 @@ const TRANSP = { transparent: true, depthWrite: false, blending: THREE.CustomBle
 // peca do carro -> como pintar: 0 pintura, 1 fosco, 2 vidro, 3 luz, 4 metal, 5 pneu
 const PECA = n => /pneu/.test(n) ? 5 : /vidro|fume|espelho/.test(n) ? 2 : /^luz_|led|miolo|lente/.test(n) ? 3 : /pintura/.test(n) ? 0 : /roda|cromado|metal|prata|disco|filete|aro/.test(n) ? 4 : 1
 
-const VCARRO = (n, lente) => (lente ? 'attribute vec4 _lz;varying vec4 lz;' : '') + (/foto/.test(n) ? 'varying vec2 uf;' : '') + 'attribute float _ao;varying float ao;varying vec3 w,n,ob;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;ob=position;ao=_ao;gl_Position=projectionMatrix*viewMatrix*p;}'.replace('ao=_ao', (/borrao/.test(n) ? 'ao=1.' : 'ao=_ao') + (/foto/.test(n) ? ';uf=uv' : '') + (lente ? ';lz=_lz' : ''))
+const VCARRO = (n, lente) => (lente ? 'attribute vec4 _lz;attribute float _ld;varying vec4 lz;varying float ld;' : '') + (/foto/.test(n) ? 'varying vec2 uf;' : '') + 'attribute float _ao;varying float ao;varying vec3 w,n,ob;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;ob=position;ao=_ao;gl_Position=projectionMatrix*viewMatrix*p;}'.replace('ao=_ao', (/borrao/.test(n) ? 'ao=1.' : 'ao=_ao') + (/foto/.test(n) ? ';uf=uv' : '') + (lente ? ';lz=_lz;ld=_ld' : ''))
 // a tinta de uma peca so, para fotografar um carro fora do jogo (medidas/ve-poster.mjs)
-export function tintaSolta(nome, orig) { return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { sol: { value: SOL3 }, ...CLIMA, pulso: { value: 0 }, dpr: { value: 1 }, tint: { value: orig.color.clone().convertLinearToSRGB() }, acesa: { value: orig.emissiveIntensity * .45 }, opaco: { value: orig.opacity }, claro: { value: 1 }, ...(orig.userData.pf && { pf: orig.userData.pf }) }, vertexShader: VCARRO(nome, orig.userData.lente), fragmentShader: COMUM + CARRO, defines: { ...(orig.userData.lente ? { TIPO: 3, LENTE: orig.userData.lente } : { TIPO: PECA(nome) }), ...(orig.transparent && { VIDRADO: 1 }) }, side: THREE.DoubleSide, ...(orig.transparent && TRANSP) }) }
+export function tintaSolta(nome, orig) { return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { sol: { value: SOL3 }, ...CLIMA, pulso: { value: 0 }, dpr: { value: 1 }, tint: { value: orig.color.clone().convertLinearToSRGB() }, acesa: { value: orig.emissiveIntensity * .45 }, opaco: { value: orig.opacity }, claro: { value: 1 }, ...(orig.userData.pf && { pf: orig.userData.pf }), ...(orig.userData.sl && { sl: orig.userData.sl }) }, vertexShader: VCARRO(nome, orig.userData.lente), fragmentShader: COMUM + CARRO, defines: { ...(orig.userData.lente ? { TIPO: 3, LENTE: orig.userData.lente } : { TIPO: PECA(nome) }), ...(orig.transparent && { VIDRADO: 1 }) }, side: THREE.DoubleSide, ...(orig.transparent && TRANSP) }) }
 
 // ---------- Liga tudo ----------
 export function pintor(J) {
@@ -264,7 +267,7 @@ export function pintor(J) {
   }
   const sombraDoCarro = cu => M('varying vec2 u;void main(){u=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', SOMBRA, { ...TRANSP, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, { t: cu.t, solPlano: cu.sol, sombra: cu.sombra })
   const nomes = new Map(), daPeca = new Map()
-  function tintaDoCarro(T, orig, claro) { if (T.carro.has(orig)) return T.carro.get(orig); const n = nomes.get(orig) || 'preto', lente = orig.userData.lente, tipo = lente ? 3 : PECA(n); if (!daPeca.has(orig)) { daPeca.set(orig, { tint: { value: new THREE.Color() }, acesa: { value: 0 }, opaco: { value: 1 }, claro, ...(orig.userData.clarao && { clarao: orig.userData.clarao, fogo: orig.userData.fogo, fogoCor: orig.userData.fogoCor, luzPlaca: orig.userData.luzPlaca }), ...(orig.userData.pf && { pf: orig.userData.pf }), ...(orig.map && { foto: { value: orig.map } }) }); vivos.push([orig, daPeca.get(orig)]) } const u = daPeca.get(orig)
+  function tintaDoCarro(T, orig, claro) { if (T.carro.has(orig)) return T.carro.get(orig); const n = nomes.get(orig) || 'preto', lente = orig.userData.lente, tipo = lente ? 3 : PECA(n); if (!daPeca.has(orig)) { daPeca.set(orig, { tint: { value: new THREE.Color() }, acesa: { value: 0 }, opaco: { value: 1 }, claro, ...(orig.userData.clarao && { clarao: orig.userData.clarao, fogo: orig.userData.fogo, fogoCor: orig.userData.fogoCor, luzPlaca: orig.userData.luzPlaca }), ...(orig.userData.pf && { pf: orig.userData.pf }), ...(orig.userData.sl && { sl: orig.userData.sl }), ...(orig.map && { foto: { value: orig.map } }) }); vivos.push([orig, daPeca.get(orig)]) } const u = daPeca.get(orig)
     const m = M(VCARRO(n, lente), CARRO, { ...lado, ...(orig.transparent ? TRANSP : {}) }, u, { TIPO: tipo, ...(lente && { LENTE: lente }), ...(orig.map ? { FOTO: 1 } : {}), ...(/placa/.test(n) ? { PLACA: 1 } : {}), ...(orig.transparent ? { VIDRADO: 1 } : {}) }); T.carro.set(orig, m); return m }
   // a lista do que tem na cena, com o material de antes para poder voltar
   let L = []; const ve = (o, qual, real) => L.push({ o, m: o.material, g: o.geometry, qual, real }); let reais = null // real: no visual 3D, a tinta das pecas que nascem sem cor
