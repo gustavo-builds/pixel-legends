@@ -15,25 +15,29 @@ export function dado(semente) { let s = semente >>> 0; return () => { s = (s + 0
 // O ultimo numero e quanto desce, em %. Dois caracois (um para cada lado) em que a estrada passa por baixo dela mesma, cinco curvas em S e dois grampos.
 const DESCIDA = [[150, , 3.2], [75, 90, 3.6], [-90, 74, 3.4], [130, , 2.1], [276, 76, 2.15], [100, , 2.3], [48, 115, 3], [-92, 64, 3], [94, 64, 3], [-76, 66, 3], [56, 90, 3], [124, , 2.1], [-276, 70, 2.15], [300, , 2.7], [168, 38, 3], [70, , 3.4], [-152, 40, 3], [28, 120, 2.4], [130, , 1.6]]
 const SUBIDA = [[31, 200], [190.97], [90, 140], [40], [-26, 190], [52, 190], [-26, 190], [167.68], [180, 185], [20]] // a volta para o alto da serra
-// RODOVIA: a pista de corrida. Um anel de 5 km: larga no alto, entre sequoias, passa por dentro da arvore caida, desce ate a praia, contorna o penhasco e sobe de volta.
-// A corrida da uma volta inteira e mais a descida: comeca la em cima e acaba na praia. Quase tudo e pe embaixo em curva aberta; so ha uma chicane, um S rapido e dois cotovelos (raio 36 e 50).
+// RODOVIA: a pista de corrida. Um anel de 5 km: larga na reta do alto, entre pinheiros, atravessa o morro por um tunel, desce ate a praia, contorna o penhasco e sobe de volta.
+// Largada e chegada sao a mesma linha, no meio da reta de cima: por isso da para correr quantas voltas quiser e tambem ao contrario. Quase tudo e pe embaixo em curva aberta; so ha uma chicane, um S rapido e dois cotovelos (raio 36 e 50).
 // Os tamanhos sairam de medidas/fecha-circuito.mjs, que procura um tracado que feche sozinho.
 const RODA_DESCE = [[247.8, , 1.6], [30.66, 420, 3], [86.99, , 3.4], [-42.93, 300, 3.2], [379.4, , 2.8], [55.78, 270, 3], [109.01, , 2.6], [-32.44, 95, 2], [19.42, , 2], [85.29, 90, 2], [24.66, , 2], [-24.18, 120, 2.4], [76.52, , 2.6], [115.54, 36, 1.6], [197.28, , 3.2], [-36.71, 380, 3], [120.33, , 2.4], [44.28, 290, 1], [396.51, , 0]]
 const RODA_SOBE = [[-44.35, 150], [25.31], [51.48, 140], [247.74], [-53.07, 260], [101.16], [97.2, 50], [89.9], [113.44, 300], [199.5]]
 // os lugares da rodovia, em metros desde o comeco do tracado
-export const ATOS = { sequoias: [4000, 1420], tunel: [930, 985], praia: [2560, 3180], penhasco: [3190, 3420] }
+export const ATOS = { sequoias: [4000, 1420], tunel: [745, 975], praia: [2560, 3180], penhasco: [3190, 3420] }
 // SALTOS da rodovia, sempre em reta: [onde (m), subida em %, comprimento da subida, descida em %, comprimento da descida]. A pista sobe forte e curto (e a rampa que joga o carro para cima), quebra numa crista e desce; quem passa rapido sai do chao, quem passa devagar so sente aliviar.
 // A crista tem 8 m: abaixo de uns 140 km/h ninguem voa
-export const SALTOS = { rodovia: [[1008, 12, 14, 4.6, 62], [2806, 8.5, 12, 3.4, 20], [2890, 10.5, 14, 4.6, 50], [3498, 9, 20, 6.4, 78]] } // saida da arvore caida, duas ondas na reta da praia e a crista depois do penhasco
+export const SALTOS = { rodovia: [[1008, 12, 14, 4.6, 62], [2806, 8.5, 12, 3.4, 20], [2890, 10.5, 14, 4.6, 50], [3498, 9, 20, 6.4, 78]],
+  aoContrario: [[1008, 12, 14, 4.6, 62], [2890, 8.5, 12, 3.4, 20], [2806, 10.5, 14, 4.6, 50], [3498, 9, 20, 6.4, 78]] /* no sentido contrario a rampa vira para o outro lado; nas duas ondas da praia, a pequena continua vindo primeiro */ } // saida do tunel, duas ondas na reta da praia e a crista depois do penhasco
 // asfalto = meia largura; borda = onde fica o guard-rail; inclina = quanto a pista deita na curva; rumo = para onde aponta a reta de saida
 export const PISTAS = {
   serra: { nome: 'Serra', desce: null, sobe: null, largada: 12, chegada: 2680, fundo: 26, asfalto: 6.6, borda: 8, inclina: 4.2, rumo: 0, vitrine: 418 },
-  rodovia: { nome: 'Rodovia', desce: RODA_DESCE, sobe: RODA_SOBE, largada: 64, chegada: 3052, fundo: 7, asfalto: 8.4, borda: 10.4, inclina: 13, rumo: .145, vitrine: 2350, voltas: 1, mar: 3, grip: 1.34 } }
+  rodovia: { nome: 'Rodovia', desce: RODA_DESCE, sobe: RODA_SOBE, largada: 16, chegada: 24, fundo: 7, asfalto: 8.4, borda: 10.4, inclina: 13, rumo: .145, vitrine: 2778 /* em metros */, voltas: 3, mar: 3, grip: 1.34 } }
+// CAMPO DE TESTES: um anel curto e largo (30 m de asfalto e area de escape), so para sentir a direcao: reta de 600 m, giro comprido de raio 75, um S, e dois cotovelos de raio 30. Fecha sozinho: 2 x 75 = 30 + 90 + 30
+PISTAS.campo = { nome: 'Campo', campo: true, desce: [[600, , 0], [180, 75, 0], [150, , 0], [-35, 80, 0], [70, 80, 0], [-35, 80, 0]], sobe: [[266.5], [90, 30], [90], [90, 30]], largada: 60, chegada: 40, fundo: 12, asfalto: 15, borda: 19, inclina: 0, rumo: .145, vitrine: 90, grip: 1.34 }
 // grip = pneu de corrida: so a rodovia tem. O carro anda grudado e so sai de lado com freio de mao, ou freio forte junto com muito volante (direcao.js)
 export const ASFALTO = 6.6, BORDA = 8 // meia largura do asfalto e distancia do guard-rail onde nao tem area de escape
 export const LAGOS = [{ x: 545, z: -75, a: 44, b: 85, y: 21 }, { x: 358, z: -511, a: 47, b: 47, y: 0 }] // o segundo fica no meio do caracol de cima; a altura sai da estrada
 
-export function fazEstrada(id = 'serra') {
+// contra = a mesma estrada no sentido contrario: o que era direita vira esquerda, a subida vira descida. e.s = 1 ou -1 (para que lado fica o que foi escrito olhando no sentido normal)
+export function fazEstrada(id = 'serra', contra = false) {
   const F = PISTAS[id], DESCE = F.desce || DESCIDA, SOBE = F.sobe || SUBIDA, CHEGADA = F.chegada, LARGADA = F.largada, FUNDO = F.fundo, BORDA = F.borda, rapida = !!F.voltas
   // 1) curvatura, metro a metro: a curva entra e sai aos poucos, em 30 m
   const dx = .5, K = [], D = [], trechos = []; let desce = 0, sobe = 0; const RAD = PI / 180
@@ -43,11 +47,12 @@ export function fazEstrada(id = 'serra') {
   // 2) anda pela curvatura e desenha o eixo; o erro do fechamento (uns 20 cm em 4 km) e repartido pela volta toda
   const X = new Float64Array(n), Z = new Float64Array(n), Y = new Float64Array(n); let x = 0, z = 0, y = 0, h = F.rumo; for (let i = 0; i < n; i++) { X[i] = x; Z[i] = z; Y[i] = y; const m = h + k[i] * dx / 2; x += cos(m) * dx; z += sin(m) * dx; y += g[i] * dx; h += k[i] * dx }
   for (let i = 0; i < n; i++) { X[i] -= x * i / n; Z[i] -= z * i / n; Y[i] -= y * i / n } let baixo = 1e9; for (const v of Y) baixo = min(baixo, v)
+  if (contra) { for (const v of [X, Y, Z]) v.subarray(1).reverse(); k.reverse(); for (let i = 0; i < n; i++) k[i] = -k[i]; for (const t of trechos) { t.s = n * dx - t.s - t.L; t.lado = -t.lado } }
   // 3) um ponto a cada 2 m. O indice zero e a linha de chegada; e.alto e a largada
-  const N = n / 4, L = N * PASSO, zero = CHEGADA / PASSO, novo = () => new Float32Array(N), e = { id, grip: F.grip || 0, voltas: F.voltas || 0, asfalto: F.asfalto, mar: F.mar, vitrine: F.vitrine ?? N - 30, lagos: rapida ? [] : LAGOS, morros: MORROS, N, L, passo: PASSO, alto: (Math.round(LARGADA / PASSO) - zero + N) % N, x: novo(), z: novo(), y: novo(), tx: novo(), tz: novo(), k: novo(), inc: novo(), rampa: novo(), esq: novo(), dir: novo(), ponte: novo(), cruza: [] }, de = i => ((i + zero) % N) * 4
+  const N = n / 4, L = N * PASSO, S = contra ? -1 : 1, zero = contra ? N - CHEGADA / PASSO : CHEGADA / PASSO, posto = contra ? L - 2 * CHEGADA + LARGADA : LARGADA, novo = () => new Float32Array(N), e = { id, s: S, grip: F.grip || 0, voltas: F.voltas || 0, asfalto: F.asfalto, mar: F.mar, vitrine: F.vitrine ?? N - 30, lagos: rapida || F.campo ? [] : LAGOS, morros: F.campo ? [] : MORROS, N, L, passo: PASSO, alto: (Math.round(posto / PASSO) - zero + N) % N, x: novo(), z: novo(), y: novo(), tx: novo(), tz: novo(), k: novo(), inc: novo(), rampa: novo(), esq: novo(), dir: novo(), ponte: novo(), cruza: [] }, de = i => ((i + zero) % N) * 4
   for (let i = 0; i < N; i++) { const j = de(i); e.x[i] = X[j]; e.z[i] = Z[j]; e.y[i] = Y[j] - baixo + FUNDO; e.k[i] = k[j] }
   // relevo: cada salto soma e devolve a mesma altura, entao a estrada antes e depois dele nao muda
-  const saltos = SALTOS[id] || []; e.saltos = saltos.map(([s]) => ((Math.round(s / PASSO) - zero) % N + N) % N); if (saltos.length) { const M = 4, onda = new Float32Array(N * M); for (const [s0, sobe_, a, cai, b] of saltos) { const S = sobe_ / 100, C = cai / 100, liso = 4, vale = 26, inc = t => { // inclinacao em cada metro, com o zero na crista
+  const saltos = (contra ? SALTOS.aoContrario.map(([s, ...r]) => [L - s, ...r]) : SALTOS[id]) || []; e.saltos = saltos.map(([s]) => ((Math.round(s / PASSO) - zero) % N + N) % N); if (saltos.length) { const M = 4, onda = new Float32Array(N * M); for (const [s0, sobe_, a, cai, b] of saltos) { const S = sobe_ / 100, C = cai / 100, liso = 4, vale = 26, inc = t => { // inclinacao em cada metro, com o zero na crista
         const sobeA = S * suave(-a - vale, -a, t), quebra = suave(-liso, liso, t); return mix(sobeA, -C * suave(b + vale * 1.6, b, t), quebra) }
       let h = 0; const de_ = -a - vale - 2, ate = b + vale * 1.6 + 2, hs = []; for (let t = de_; t <= ate; t += PASSO / M) { h += inc(t) * PASSO / M; hs.push(h) } const sobra = h; let n_ = 0; for (let t = de_; t <= ate; t += PASSO / M, n_++) { const i = Math.round(((s0 + t) / PASSO - zero) * M); onda[((i % (N * M)) + N * M) % (N * M)] += hs[n_] - sobra * suave(8, ate, t) } }
     e.onda = Float32Array.from({ length: N }, (_, i) => onda[i * M]); for (let i = 0; i < N; i++) e.y[i] += e.onda[i] }
@@ -59,11 +64,10 @@ export function fazEstrada(id = 'serra') {
   const folga = [new Float32Array(N), new Float32Array(N)] // [esquerda, direita]
   for (const t of trechos) { if (!t.r || t.r > 130 || t.graus < 25) continue; const mais = rapida ? (t.r < 60 ? 8.5 : 5) : t.r < 45 ? 8 : t.r < 80 ? 5 : 3, a = t.s + .12 * t.L, b = t.s + t.L + 8, lado = folga[t.lado > 0 ? 0 : 1]; for (let i = 0; i < N; i++) { const s = de(i) * dx, abre = mais * 6, v = mais * suave(a - abre, a, s) * suave(b + abre * 1.3, b, s); lado[i] = max(lado[i], v) } }
   for (let i = 0; i < N; i++) { let c = 1; for (const p of e.cruza) for (const m of [p.cima, p.baixo]) { const d = min((i - m + N) % N, (m - i + N) % N) * PASSO; c = min(c, suave(m === p.cima ? 25 : 14, m === p.cima ? 74 : 64, d)) } e.esq[i] = BORDA + folga[0][i] * c; e.dir[i] = BORDA + folga[1][i] * c }
-  if (rapida) { fazLinha(e); e.em = s => ((Math.round(s / PASSO) - zero) % N + N) % N; e.nevoas = [[4170, 3], [4470, -4], [4760, 2], [120, -3], [420, 4], [690, -2], [1290, 3]].map(([m, q], n) => { const i = e.em(m % L); return [e.x[i] - e.tz[i] * q, e.y[i] + .6, e.z[i] + e.tx[i] * q, 9 + n % 3 * 1.5] }) /* neblina baixa entre as sequoias */; e.metro = i => (i * PASSO + CHEGADA) % L // de metros do tracado para indice, e o contrario
-    e.tunel = { a: e.em(ATOS.tunel[0]), b: e.em(ATOS.tunel[1]) }; e.escuro = new Float32Array(N); for (let i = e.tunel.a - 6; i <= e.tunel.b + 6; i++) e.escuro[i] = suave(e.tunel.a - 3, e.tunel.a + 4, i) * suave(e.tunel.b + 3, e.tunel.b - 4, i)
-    e.fendas = [.3, .54, .78].map(t => Math.round(mix(e.tunel.a, e.tunel.b, t))); for (const f of e.fendas) { e.escuro[f] = .10; e.escuro[f + 1] = .10 } // rachaduras na casca: a luz do sol corta a pista em faixas
-    const morro = (s, q, raio, alto) => { const i = e.em(s); return [e.x[i] - e.tz[i] * q, e.z[i] + e.tx[i] * q, raio, alto] }; e.morros = [morro(3300, 74, 50, 34), morro(3650, 120, 58, 26), morro(1200, 150, 58, 24), morro(1950, 90, 50, 18), morro(4500, 150, 58, 30)]; return e }
-  let m = 1e9; for (let i = 0; i < N; i++) if (hypot(e.x[i] - LAGOS[1].x, e.z[i] - LAGOS[1].z) < 74) m = min(m, e.y[i]); LAGOS[1].y = m - 1.6; return e
+  if (rapida) { fazLinha(e); e.em = s => ((Math.round((contra ? L - s : s) / PASSO) - zero) % N + N) % N; e.trecho = (a, b) => contra ? [e.em(b), e.em(a)] : [e.em(a), e.em(b)]; e.vitrine = e.em(F.vitrine); e.nevoas = [[4170, 3], [4470, -4], [4760, 2], [120, -3], [420, 4], [690, -2], [1290, 3]].map(([m, q], n) => { const i = e.em(m % L), Q = q * S; return [e.x[i] - e.tz[i] * Q, e.y[i] + .6, e.z[i] + e.tx[i] * Q, 9 + n % 3 * 1.5] }) /* neblina baixa entre os pinheiros */; e.metro = i => ((CHEGADA + S * i * PASSO) % L + L) % L // de metros do tracado para indice, e o contrario
+    { const [a, b] = e.trecho(...ATOS.tunel); e.tunel = { a, b } } e.escuro = new Float32Array(N); for (let i = e.tunel.a; i <= e.tunel.b; i++) e.escuro[i] = suave(e.tunel.a, e.tunel.a + 5, i) * suave(e.tunel.b, e.tunel.b - 5, i)
+    const morro = (s, q, raio, alto) => { const i = e.em(s), Q = q * S; return [e.x[i] - e.tz[i] * Q, e.z[i] + e.tx[i] * Q, raio, alto] }; e.morros = [morro(850, 96, 62, 34), morro(850, -92, 58, 24), morro(3300, 74, 50, 34), morro(3650, 120, 58, 26), morro(1200, 150, 58, 24), morro(1950, 90, 50, 18), morro(4500, 150, 58, 30)]; return e }
+  if (F.campo) { fazLinha(e); return e } let m = 1e9; for (let i = 0; i < N; i++) if (hypot(e.x[i] - LAGOS[1].x, e.z[i] - LAGOS[1].z) < 74) m = min(m, e.y[i]); LAGOS[1].y = m - 1.6; return e
 }
 // TRACADO DE CORRIDA: por onde passar para a curva ficar a mais aberta possivel (abre, encosta por dentro, abre de novo).
 // E como esticar um arame de aco dentro da estrada: cada ponto anda para o lado ate o arame entortar o minimo. Primeiro com poucos pontos, depois com mais.
@@ -87,10 +91,12 @@ export function naPista(e, x, z, perto = -1) {
 }
 // Agua em cima do asfalto: uma pelicula por igual, sem poca (as manchas sairam do desenho, entao sairam do pneu tambem). FILME = a media que as pocas davam. 0 = so umido, 1 = agua funda
 export const FILME = { v: .31 }
-export function poca(e, i, q) { const n = e.N, s = ((i % n) + n) % n * e.passo, borda = suave(0, 24, min(s, n * e.passo - s)); if (abs(q) > (e.asfalto || ASFALTO)) return 0
+export function poca(e, i, q) { const n = e.N, s = ((i % n) + n) % n * e.passo, borda = e.voltas ? 1 - (e.escuro?.[((Math.round(i) % n) + n) % n] || 0) /* no tunel nao chove */ : suave(0, 24, min(s, n * e.passo - s)); if (abs(q) > (e.asfalto || ASFALTO)) return 0
   return FILME.v * borda }
 // Altura do chao que se ve num ponto: asfalto ate o guard-rail; dali para fora o barranco desce (ou sobe) ate encontrar a serra
 export const SAIA = 10
+// O MORRO DO TUNEL: a altura do morro que passa por cima dele. Na boca, 10 m acima da pista; para dentro o morro cresce. Quem desenha (rodovia.js) e quem planta (abaixo) usam a mesma conta
+export function morroDoTunel(e, i, q) { const { a, b } = e.tunel, d = max(0, min(i - a, b - i) * e.passo), n = e.N, j = floor(i), y = mix(e.y[(j + n) % n], e.y[(j + 1) % n], i - j), f = max(0, abs(q) - 14); return y + 10.2 + 17 * (1 - exp(-d / 34)) - .62 * f * (1 + f * .004) + (ruido(i * .11 + 7, q * .06) - .5) * 9 * suave(3, 30, d) + (ruido(i * .5, q * .27) - .5) * 2.2 * suave(2, 9, d + f * .4) }
 export function altoDaPista(p, q) { return p.y - lim(q, -min(p.esq, 13), min(p.dir, 13)) * p.inc }
 export function solo(t, p, x, z) { const W = p.q > 0 ? p.dir : p.esq, a = abs(p.q) - W - .5, serra = t.altura(x, z); if (a <= 0) return altoDaPista(p, p.q); return p.ponte || a > SAIA ? serra : mix(altoDaPista(p, p.q), serra + .25, suave(0, SAIA - .5, a)) }
 
@@ -112,7 +118,7 @@ export function fazTerreno(e, passo = 6) {
   const G = 4, gx = Math.ceil((nx - 1) / G) + 1, gz = Math.ceil((nz - 1) / G) + 1, base = new Float32Array(gx * gz); for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) { const x = x0 + i * G * passo, z = z0 + j * G * passo; let s = 0, w = 0; for (let k = 0; k < N; k += 6) { const u = x - e.x[k], v = z - e.z[k], p = 1 / ((u * u + v * v + 900) ** 2); s += p * e.y[k]; w += p } base[j * gx + i] = s / w }
   // 4) junta tudo
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const c = j * nx + i, x = x0 + i * passo, z = z0 + j * passo, a = min(floor(i / G), gx - 2), b = min(floor(j / G), gz - 2), u = i / G - a, v = j / G - b, k = b * gx + a, k0 = perto[c], q = (x - e.x[k0]) * -e.tz[k0] + (z - e.z[k0]) * e.tx[k0], W = q > 0 ? e.dir[k0] : e.esq[k0], f = max(0, min(sqrt(quad[c]), LONGE - 5) - W)
-    const r = ruidos(x * .012, z * .012), g = ruidos(x * .045 + 30, z * .045), serra = e.id !== 'rodovia', miolo = dentro[c] || (serra && ((x - 360) ** 2 + (z + 511) ** 2 < 4900 || (x - 474) ** 2 + (z - 160) ** 2 < 5700))
+    const r = ruidos(x * .012, z * .012), g = ruidos(x * .045 + 30, z * .045), serra = e.id === 'serra', miolo = dentro[c] || (serra && ((x - 360) ** 2 + (z + 511) ** 2 < 4900 || (x - 474) ** 2 + (z - 160) ** 2 < 5700))
     let alto = mix(mix(base[k], base[k + 1], u), mix(base[k + gx], base[k + gx + 1], u), v) + ((r - .5) * 30 + (g - .5) * 11) * suave(4, 50, f); for (const [mx, mz, raio, sobe] of e.morros) { const o = ((x - mx) ** 2 + (z - mz) ** 2) / (raio * raio); if (o < 9) alto += sobe * exp(-o) * (raio < 60 ? 1 : mix(.75, 1.25, r)) }
     if (serra && (x - 360) ** 2 + (z + 511) ** 2 < 4900) alto = min(alto, e.y[k0] - .5 - .34 * f) // no segundo caracol o chao desce ate o lago, para a agua aparecer da pista
     if (!miolo) alto = mix(alto, -34 + 40 * r, 1 - exp(-((max(0, f - 4) / 105) ** 1.35)))
@@ -139,15 +145,15 @@ export function planta(e, t, quantas = 10500) {
 
 // Na rodovia cada trecho tem as suas plantas: sequoias e samambaias no alto, mata na descida, palmeiras na praia. As da beira da estrada sao postas uma a uma, em fila, para dar velocidade
 function plantaNaRodovia(e, t) {
-  const r = dado(2026), L = [], X = (t.nx - 1) * t.passo, Z = (t.nz - 1) * t.passo, TAM = { sequoia: [.72, 1.12], palmeira: [.85, 1.25], samambaia: [.8, 1.6], araucaria: [.75, 1.25], mata: [.7, 1.35], moita: [.6, 1.3] }, noTunel = i => i > e.tunel.a - 5 && i < e.tunel.b + 7, alto = m => m > ATOS.sequoias[0] || m < ATOS.sequoias[1]
-  const nasce = (tipo, x, z, p, tam) => { const y = solo(t, p, x, z); L.push({ x, y: y - .25, z, tipo, tam: tam ?? mix(...TAM[tipo], r()), gira: r() * 2 * PI, tom: r(), luz: t.luz(x, y + 5, z) }) }
+  const r = dado(2026), L = [], X = (t.nx - 1) * t.passo, Z = (t.nz - 1) * t.passo, TAM = { sequoia: [.32, .50] /* pinheiro de beira de estrada: 15 a 23 m */, palmeira: [.85, 1.25], samambaia: [.8, 1.6], araucaria: [.75, 1.25], mata: [.7, 1.35], moita: [.6, 1.3] }, noTunel = i => i > e.tunel.a - 9 && i < e.tunel.b + 9, alto = m => m > ATOS.sequoias[0] || m < ATOS.sequoias[1]
+  const nasce = (tipo, x, z, p, tam) => { let y = solo(t, p, x, z); if (p.i > e.tunel.a && p.i < e.tunel.b) y = max(y, morroDoTunel(e, p.i, p.q)); L.push({ x, y: y - .25, z, tipo, tam: tam ?? mix(...TAM[tipo], r()), gira: r() * 2 * PI, tom: r(), luz: t.luz(x, y + 5, z) }) }
   const fila = (de_, ate, cada, tipo, perto, longe) => { for (let m = de_; m < ate; m += cada) for (const s of [-1, 1]) { const i = e.em(m + (s > 0 ? cada / 2 : 0) + (r() - .5) * cada * .5); if (noTunel(i)) continue; const q = s * ((s > 0 ? e.dir[i] : e.esq[i]) + mix(perto, longe, r())), x = e.x[i] - e.tz[i] * q, z = e.z[i] + e.tx[i] * q, p = naPista(e, x, z, i); if (abs(p.q) - (p.q > 0 ? p.dir : p.esq) < perto - .8) continue; nasce(tipo, x, z, p) } }
-  fila(4180, e.L + 1420, 23, 'sequoia', 3.6, 9); fila(4180, e.L + 1420, 9, 'samambaia', 1.8, 4); fila(ATOS.praia[0], ATOS.praia[1], 15, 'palmeira', 2.4, 3.6)
+  fila(4180, e.L + 1420, 13, 'sequoia', 3.8, 10); fila(4180, e.L + 1420, 9, 'samambaia', 1.8, 4); fila(ATOS.praia[0], ATOS.praia[1], 15, 'palmeira', 2.4, 3.6)
   for (let c = 0; c < 150000 && L.length < 9500; c++) { const x = t.x0 + r() * X, z = t.z0 + r() * Z, cel = t.celula(x, z), a = abs(t.dist[cel]), sorteio = r(), t1 = r()
-    if (a < 2 || a > 190) continue; if (sorteio > (suave(.26, .52, ruidos(x * .02 + 70, z * .02)) * .9 + .16) * mix(1, .22, suave(30, 160, a))) continue
-    const h = t.altura(x, z), p = naPista(e, x, z, t.perto[cel]), fora = hypot(x - p.px, z - p.pz) - (p.q > 0 ? p.dir : p.esq), m = e.metro(p.i), praia = h < 9.5; if (h < e.mar + .9 || (praia && r() > .30)) continue
-    const costa = p.q < 0 && m > 2440 && m < 3520; if (costa && r() > .4) continue // do lado do mar so planta baixa e palmeira: a vista fica aberta
-    const tipo = praia || costa ? t1 < (costa && !praia ? .25 : .7) ? 'palmeira' : 'moita' : alto(m) ? t1 < .16 ? 'sequoia' : t1 < .46 ? 'samambaia' : t1 < .78 ? 'mata' : 'moita' : t1 < .03 ? 'sequoia' : t1 < .12 ? 'araucaria' : t1 < .58 ? 'mata' : 'moita'
-    if (fora < (/moita|samambaia/.test(tipo) ? 3.2 : 5.5) || (noTunel(p.i) && fora < 9) || (p.q > 0 && m > ATOS.penhasco[0] - 10 && m < ATOS.penhasco[1] + 10 && fora < 36)) continue; nasce(tipo, x, z, p) }
+    const p = naPista(e, x, z, t.perto[cel]), emCima = p.i > e.tunel.a + 2 && p.i < e.tunel.b - 2; if ((a < 2 && !emCima) || a > 190) continue; if (sorteio > (suave(.26, .52, ruidos(x * .02 + 70, z * .02)) * .9 + .16) * mix(1, .22, suave(30, 160, a))) continue
+    const h = t.altura(x, z), fora = hypot(x - p.px, z - p.pz) - (p.q > 0 ? p.dir : p.esq), m = e.metro(p.i), praia = h < 9.5; if (h < e.mar + .9 || (praia && r() > .30)) continue
+    const costa = p.q * e.s < 0 && m > 2440 && m < 3520; if (costa && r() > .4) continue // do lado do mar so planta baixa e palmeira: a vista fica aberta
+    const tipo = emCima ? t1 < .34 ? 'sequoia' : t1 < .74 ? 'mata' : 'moita' : praia || costa ? t1 < (costa && !praia ? .25 : .7) ? 'palmeira' : 'moita' : alto(m) ? t1 < .16 ? 'sequoia' : t1 < .46 ? 'samambaia' : t1 < .78 ? 'mata' : 'moita' : t1 < .03 ? 'sequoia' : t1 < .12 ? 'araucaria' : t1 < .58 ? 'mata' : 'moita'
+    if ((!emCima && fora < (/moita|samambaia/.test(tipo) ? 3.2 : 5.5)) || (noTunel(p.i) && (p.i < e.tunel.a + 3 || p.i > e.tunel.b - 3) && fora < 22) || (p.q * e.s > 0 && m > ATOS.penhasco[0] - 10 && m < ATOS.penhasco[1] + 10 && fora < 36)) continue; nasce(tipo, x, z, p) }
   return L
 }

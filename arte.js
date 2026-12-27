@@ -1,7 +1,7 @@
 // O DESENHO DO JOGO: o visual colorido e fosco (2). O 3 e o 3D comum, com os materiais do mundo.js. O pixel e um filtro por cima dos dois (pixel.js).
 // Nao e filtro por cima do 3D: cada material ganha uma tinta propria, com poucos tons, e as arvores viram figuras.
 import { THREE } from './estudio.js'
-import { CLIMA, SOL3, TACHA_V, ESPELHO } from './mundo.js'
+import { CLIMA, SOL3, TACHA_V, ESPELHO, LAMPADAS } from './mundo.js'
 import { MOLDE, figuras, cartao } from './arvores.js'
 import { VOO, VOO_VERT, JORRO, jatoVert, TRILHA_VERT, TRILHA_CONTA, TRILHA_MIST, VEU, VEU_VERT, VEU_CONTA } from './efeitos.js'
 import { NOITE_GLSL, NUVENS } from './noite.js'
@@ -16,7 +16,7 @@ const TINTAS = { // o visual colorido: dia claro, cores cheias, tudo fosco. O vo
   mato: ['#2f8450', '#5cb350', '#9ad657'], terra: ['#8c5a48', '#c4825a', '#e9b583'], pedra: ['#68748a', '#98a2b0', '#cfd3d6'], asfalto: ['#596176', '#7d8494', '#989eaa'], linha: '#ffffff', amarela: '#ffc22e', cal: ['#8d97a8', '#bcc4ce', '#eceff1'],
   ferro: ['#7b899c', '#b5c0cc', '#f0f4f7'], mata: ['#1b664d', '#36964f', '#86c750'], araucaria: ['#1b6350', '#2f8f5b', '#74c25a'], moita: ['#2c8450', '#55b251', '#a5d850'], tronco: ['#6d4a40', '#b07c58'], fumo: ['#ccd6e4', '#ffffff'], tinta: '#222c3e', vidro: ['#1f2a3c', '#33445c', '#4c627e'], poca: '#a9d6f0', chuva: '#e3f0f8', nubA: '#6f8ba4', nubB: '#b3c4d1',
   // as tintas da rodovia
-  sequoia: ['#185c48', '#2f8854', '#78b852'], palmeira: ['#1f8055', '#43b058', '#a3da55'], samambaia: ['#23804a', '#4bb04f', '#9cd852'], casca: ['#824636', '#bd6a48', '#e79a6b'], areia: ['#d9b98a', '#f5dda6', '#fff2cc'], raso: '#46cbd0', folha0: '#f08a3c', folha1: '#ffd04a' }
+  sequoia: ['#185c48', '#2f8854', '#78b852'], palmeira: ['#1f8055', '#43b058', '#a3da55'], samambaia: ['#23804a', '#4bb04f', '#9cd852'], casca: ['#4d3c36', '#7a6052', '#a68970'], areia: ['#d9b98a', '#f5dda6', '#fff2cc'], raso: '#46cbd0', folha0: '#f08a3c', folha1: '#ffd04a' }
 const F3 = (k, v) => v.map((c, i) => `#define ${k}${i} ${cor(c)}`).join('\n')
 const defs = Object.entries(TINTAS).map(([k, v]) => Array.isArray(v) ? F3(k, v) : `#define ${k} ${cor(v)}`).join('\n')
 
@@ -67,9 +67,9 @@ const CHAO = `varying vec3 w,n;varying float l;void main(){vec3 m=normalize(n);f
 // Na rodovia tudo isso fica 'larg' vezes mais largo, e b.w guarda 10 + a faixa do tracado de corrida (a borracha escura que mostra por onde ir). l negativo = dentro do tunel
 // cones e barreiras: a cor da peca com tres tons de luz
 const OBRA = `varying vec3 w,n,tom;void main(){vec3 m=normalize(n);float v=max(dot(m,sol),0.)*.75+m.y*.18+.22;v=mix(v,.45+m.y*.15,chuva);vec3 c=tom*mix(vec3(.84,.80,.88),vec3(1.),dg(.34,v))*mix(1.,1.06,dg(.72,v));o0=vec4(noAr(nublado(c),w),1.);}`
-const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec2 marcos;vec3 q;vec4 b;${ESPELHO}
- float fx(float c,float m){float a=fwidth(q.x)*.8;return 1.-smoothstep(m-a,m+a,abs(q.x-c));}
- void main(){q=vec3(q_.x/larg,q_.yz);b=vec4(b_.xy/larg,b_.z,b_.w*(1.-rod));float tun=clamp(-l,0.,1.);vec3 m=normalize(n);float a=abs(q.x),W=q.x>0.?b.y:b.x,g=rd(w.xz*.7),f=rd(w.xz*2.6),D=longeDe(w),perto=1.-smoothstep(16.,60.,D);
+const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec2 marcos;vec3 q;vec4 b;${ESPELHO}${LAMPADAS}
+ float mo_;float fx(float c,float m){float a=fwidth(q.x)*.8;return 1.-smoothstep(m-a,m+a,abs(q.x-c));}
+ void main(){q=vec3(q_.x/larg,q_.yz);b=vec4(b_.xy/larg,b_.z,b_.w*(1.-rod));float tun=clamp(-l,0.,1.);mo_=molhado*(1.-.9*smoothstep(0.,.5,tun));vec3 m=normalize(n);float a=abs(q.x),W=q.x>0.?b.y:b.x,g=rd(w.xz*.7),f=rd(w.xz*2.6),D=longeDe(w),perto=1.-smoothstep(16.,60.,D);
  float v=max(dot(m,sol),0.)*max(l,0.)*1.5+(g-.5)*.08;v=mix(v,.46+(g-.5)*.3,chuva);float bate=ms(.35,v),dentro=mix(.78,1.,bate);
  // asfalto: sombra das arvores recortada, trilho dos pneus um tom abaixo no meio de cada faixa
  float tri=mix(1.-smoothstep(.20,.46,abs(abs(abs(a-3.3)-1.65)-.78)),1.-smoothstep(.5,2.6,abs(q_.x-b_.w+10.)),rod);vec3 asf=mix(asfalto0,asfalto2,bate);asf=mix(asf,mix(asf,mix(asfalto0*.86,asfalto1,bate),.42),tri*dg(.42,tri+(f-.5)*.5)*step(a,6.));
@@ -81,7 +81,7 @@ const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec2 
  // na ponte o piso e de concreto, com uma emenda a cada 8 m
  float em=abs(fract(q.y/8.)-.5)*8.,fe0=fwidth(q.y);asf=mix(asf,mix(asf,mix(cal0,cal1,bate),.34),b.w);asf=mix(asf,asfalto0*.8,b.w*(1.-smoothstep(.05,.05+fe0,4.-em))*.8);
  // acostamento e area de escape: onde o guard-rail se afasta, listras na diagonal
- float ac=dg(6.6,a),esc=smoothstep(8.4,9.4,W)*dg(7.15,a);asf=mix(asf,mix(asf,mix(mix(cal0,cal1,bate),mix(terra0,areia0,bate),rod),mix(.30,.72,rod)),ac*(1.-b.w));
+ float ac=dg(6.6,a),esc=smoothstep(8.4,9.4,W)*dg(7.15,a);asf=mix(asf,mix(asf,mix(mix(cal0,cal1,bate),mix(asfalto1,cal0,bate*.7+(g-.5)*.5),rod),mix(.30,.72,rod)),ac*(1.-b.w));
  float t0=(q.y+a*1.25)/4.6,ft=fwidth(t0),li=1.-smoothstep(.12-ft,.12+ft,abs(fract(t0)-.5));asf=mix(asf,linha*dentro,li*esc*(1.-dg(W-.35,a))*(1.-smoothstep(.22,.5,ft))*.62);
  // pintura: dupla amarela no meio, tracejado entre as faixas, linha cheia na beira
  float fy=fwidth(q.y)/9.,tr=smoothstep(.0,fy+.001,fract(q.y/9.))*(1.-smoothstep(.40-fy,.40+fy,fract(q.y/9.)));
@@ -92,18 +92,25 @@ const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec2 
  // chegada (xadrez) e largada
  float ch=min(q.y,marcos.x-q.y);vec2 qx=floor(vec2(q.x,q.y+8.)/.8);asf=mix(asf,mix(tinta,linha,mod(qx.x+qx.y,2.))*dentro,step(abs(ch),1.6)*step(a,6.));asf=mix(asf,linha*dentro,step(abs(q.y-marcos.y),.28)*step(a,6.));
  // agua: chapa clara do ceu, com o contorno das pocas
- vec3 pc=mix(poca,mix(nubB,vec3(1.),.12),chuva);if(molhado>.01){vec3 vm=normalize(w-cameraPosition),r2=vec3(vm.x,abs(vm.y),vm.z);float cp=copas(q.xy+vec2(0.,(f-.5)*.8),r2)*(1.-.7*b.w),lim_=molhado*(1.-dg(6.9,a));asf*=1.-.34*molhado;asf=mix(asf,pc*mix(1.,.52,cp),lim_*min(.70,.06+.94*pow(1.-r2.y,6.)));} // pelicula por igual: quanto mais longe, mais espelho; as arvores entram em colunas
+ vec3 pc=mix(poca,mix(nubB,vec3(1.),.12),chuva);if(mo_>.01){vec3 vm=normalize(w-cameraPosition),r2=vec3(vm.x,abs(vm.y),vm.z);float cp=copas(q.xy+vec2(0.,(f-.5)*.8),r2)*(1.-.7*b.w),lim_=mo_*(1.-dg(6.9,a));asf*=1.-.34*mo_;asf=mix(asf,pc*mix(1.,.52,cp),lim_*min(.70,.06+.94*pow(1.-r2.y,6.)));} // pelicula por igual: quanto mais longe, mais espelho; as arvores entram em colunas
  vec2 cel=floor(w.xz*3.4);float t=fract(tempo*1.6+h1(cel)*9.),an=1.-smoothstep(.035,.065,abs(length(fract(w.xz*3.4)-.5)-t*.42));asf=mix(asf,pc,an*(1.-t)*step(.25,h1(cel+floor(tempo*1.6+h1(cel)*9.)))*chuva*.8*(1.-smoothstep(9.,24.,D)));
- // luz do carro no molhado
+ // luz do carro no mo_
  vec2 r=w.xz-carro.xy;float fr=dot(r,carro.zw),la=abs(dot(r,vec2(-carro.w,carro.z))),tz=-fr-2.05,fe=fr-2.1;float lt=smoothstep(.0,1.4,tz)*1.25*exp(-tz*.62)*(1.-smoothstep(.34,.46+.05*tz,abs(la-.56)))*(.35+.65*luzFreio)*max(farol*.8,luzFreio),lf=step(0.,fe)*exp(-fe*.075)*(1.-smoothstep(.45,.7+.12*fe,abs(la-.55)));
- asf=mix(asf,vec3(.93,.22,.13),dg(.22,lt)*.75*max(molhado,.0)*mix(.55,1.,noite));asf=mix(asf,vec3(1.,.95,.80),dg(.30,lf)*farol*(1.-noite)*.42);
+ asf=mix(asf,vec3(.93,.22,.13),dg(.22,lt)*.75*max(mo_,.0)*mix(.55,1.,noite));asf=mix(asf,vec3(1.,.95,.80),dg(.30,lf)*farol*(1.-noite)*.42);
  // para fora: uma beirada de concreto embaixo do guard-rail e o barranco
  vec3 barro=tres(terra0,terra1,terra2,v),mt=tres(mato0,mato1,mato2,v+(f-.5)*.3),cl=tres(cal0,cal1,cal2,mix(v,min(v,.5),b.w));float ing=1.-m.y;
  vec3 fora=mix(cl,mix(mt,barro,dg(.31,ing+(g-.5)*.5)),dg(W+.42,a+(f-.5)*.12)*(1.-step(.5,b.w)));
  fora=mix(fora,tres(areia0,areia1,areia2,v+.12),rod*dg(.5,1.-smoothstep(7.2,9.6,w.y+(g-.5)*2.)));
- if(corre>.01){float r2=rd(vec2(q_.x*2.6+40.,q.y*.07)),p2=corre*(1.-smoothstep(16.,80.,D));fora*=1.-.20*p2*dg(.60,r2)+.10*p2*(1.-dg(.32,r2));}float na=dg(W-.12,a);vec3 c=mix(asf,fora,na)*(1.-.30*tun);
- if(noite>.004)luar_=mix(c,vec3(dot(c,vec3(.33))),.4)*vec3(.25,.48,.70)*(1.-.92*chuva)*max(l,0.)*(.07+.20*pow(contraLua(normalize(w-cameraPosition)),3.));luar_+=noite*(1.-.92*chuva)*vec3(.048,.115,.185)*max(l,0.)*step(a,6.8)*smoothstep(.10,.95,pow(max(dot(reflect(normalize(w-cameraPosition),m),LUAD),0.),16.)+(rd(vec2(q_.x*1.4,q.y*.05))-.5)*.14); sai(noAr(nublado(c),w));}`
+ if(corre>.01){float r2=rd(vec2(q_.x*2.6+40.,q.y*.07)),p2=corre*(1.-smoothstep(16.,80.,D));fora*=1.-.20*p2*dg(.60,r2)+.10*p2*(1.-dg(.32,r2));}float na=dg(W-.12,a);vec3 c=mix(asf,fora,na);
+ if(noite>.004)luar_=mix(c,vec3(dot(c,vec3(.33))),.4)*vec3(.25,.48,.70)*(1.-.92*chuva)*max(l,0.)*(.07+.20*pow(contraLua(normalize(w-cameraPosition)),3.));luar_+=noite*(1.-.92*chuva)*vec3(.048,.115,.185)*max(l,0.)*step(a,6.8)*smoothstep(.10,.95,pow(max(dot(reflect(normalize(w-cameraPosition),m),LUAD),0.),16.)+(rd(vec2(q_.x*1.4,q.y*.05))-.5)*.14); vec3 fim_=noAr(nublado(c),w);if(tun>.001){float p_=lampada(q.y);vec3 t_=c*(vec3(1.,.90,.70)*(.52+.52*p_)+noite*luzDosCarros(w)*.25);t_=mix(t_,vec3(1.,.88,.62),dg(.40,p_*exp(-pow((abs(q_.x)-4.)/1.2,2.))+(f-.5)*.3)*.16*step(a,6.));fim_=mix(fim_,t_,smoothstep(0.,.55,tun));}sai(fim_);}`
 const CIMENTO = `varying vec3 w,n;varying float l;void main(){vec3 m=normalize(n);float g=rd(w.xz*.9+w.y*.7);float v=max(dot(m,sol),0.)*l*1.5+.14*l+(g-.5)*.12;v=mix(v,.40,chuva);sai(noAr(nublado(tres(cal0,cal1,cal2,v)),w));}`
+// o tunel por dentro: q = (metros da volta do arco, metros da pista, altura), l = luz do dia que entra pela boca
+const TUNEL = `varying vec3 w,n,q;varying float l;${LAMPADAS}void main(){float m=q.y,y=q.z,p=lampada(m),g=rd(vec2(m*.35,y*1.7)),f=rd(vec2(m*2.3,q.x*2.1)),fm=fwidth(m),mu=1.-step(.957,y),te=step(3.902,y),pa=(1.-mu)*(1.-te);vec3 c=mix(mix(cal1,cal2,.6),asfalto0*.86,te);c=mix(c,mix(cal0,cal1,dg(.5,g)),mu);
+ c*=1.-.24*pa*(1.-smoothstep(.02,.02+fm,abs(fract(m/3.)-.5)*3.));c*=1.-.16*pa*dg(.60,rd(vec2(m*1.3,y*.22)));c*=1.-.14*pa*dg(.5,1.-smoothstep(.95,2.1,y+(f-.5)*.8));c=mix(c,vec3(.13,.42,.36),pa*step(1.85,y)*step(y,2.15));c*=1.-.25*te*(1.-smoothstep(.05,.05+fm,abs(fract(m/9.)-.02)*9.));
+ vec3 z=c*vec3(1.,.90,.70)*(.50+.50*p);z=mix(z,c*mix(vec3(1.-.12*chuva),LUAR*1.6*mix(.4,1.,luaB),noite),l*.75);z+=noite*c*luzDosCarros(w)*.22;
+ float dl=abs((fract(m/9.)-.5)*9.),qa=abs(abs(q.x)-4.);z+=te*vec3(1.,.74,.40)*.30*exp(-qa*1.4-dl*.5);z=mix(z,vec3(1.,.96,.80),te*step(dl,1.3)*step(qa,.24));
+ float cx=abs(fract(m/54.)-.5)*54.;z=mix(z,mix(vec3(.10,.66,.36),linha,step(cx,.5)*step(abs(y-2.95),.09)),pa*step(cx,.75)*step(abs(y-2.95),.26));sai(z);}`
+const VERDE = `varying vec2 u;varying vec3 w;uniform sampler2D t;void main(){float k=gl_FrontFacing?texture2D(t,u).r:0.;vec3 c=gl_FrontFacing?mix(vec3(.05,.40,.27),linha,dg(.5,k)):mix(ferro1,ferro0,.35);refle_=gl_FrontFacing?1.:0.;sai(noAr(nublado(c),w));}`
 const FAIXA = `varying vec2 u;varying vec3 w;uniform sampler2D t;void main(){float k=gl_FrontFacing?texture2D(t,u).r:0.;vec3 c=mix(disco*.86,linha,dg(.5,k));refle_=gl_FrontFacing?1.:0.;sai(noAr(nublado(c),w));}`
 // lago: o ceu espelhado em degraus, com o brilho do sol e ondinhas
 const AGUA = `varying vec3 w,n;void main(){vec3 v=normalize(w-cameraPosition),r=reflect(v,vec3(0.,1.,0.));float on=rd(vec2(w.x*.35+tempo*.15,w.z*1.7))*.6+rd(vec2(w.x*.9-tempo*.2,w.z*3.1))*.4,k=smoothstep(.0,.60,r.y+(on-.5)*.10);
@@ -239,7 +246,7 @@ export function pintor(J) {
   function faz() { // todas as tintas do poster
     const fig = figuras(), T = {}; T.ceu = M(J.abobada.material.vertexShader, CEU, { side: THREE.BackSide, depthWrite: false })
     T.longe = [0, 1, 2].map(o => M('attribute float alt;varying float a,cume;varying vec3 w;void main(){a=position.y;cume=alt;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}', LONGE, { ...lado, depthWrite: false }, { ordem: { value: o } }))
-    T.chao = M(VL, CHAO); T.pista = M(VMUNDO(['attribute vec3 dado;attribute vec4 beira;attribute float luz;varying float l;varying vec3 q_;varying vec4 b_;', 'l=luz;q_=dado;b_=beira;']), PISTA, lado, { marcos: J.marcos }); { const VD = VMUNDO(['attribute vec3 dado;attribute float luz;varying float l;varying vec3 q;', 'l=luz;q=dado;']); T.casca = M(VD, CASCA, lado); T.rocha = M(VD, ROCHA, lado); T.queda = M(VD, QUEDA, lado); T.raio = M(VD, RAIO, { ...TRANSP, ...lado }) } T.ferro = M(VL, FERRO, lado); T.tacha = M(TACHA_V, `varying vec3 w;varying float l;void main(){vec3 c=mix(amarela,linha,l);refle_=gl_FrontFacing?1.6:0.;sai(noAr(nublado(c),w));}`, lado); T.obra = M(OBRA_VERT, OBRA); T.cimento = M(VL, CIMENTO, lado); T.agua = M(VMUNDO(['', '']), AGUA, lado)
+    T.chao = M(VL, CHAO); T.pista = M(VMUNDO(['attribute vec3 dado;attribute vec4 beira;attribute float luz;varying float l;varying vec3 q_;varying vec4 b_;', 'l=luz;q_=dado;b_=beira;']), PISTA, lado, { marcos: J.marcos }); { const VD = VMUNDO(['attribute vec3 dado;attribute float luz;varying float l;varying vec3 q;', 'l=luz;q=dado;']); T.casca = M(VD, CASCA, lado); T.tunel = M(VD, TUNEL, lado); T.rocha = M(VD, ROCHA, lado); T.queda = M(VD, QUEDA, lado); T.raio = M(VD, RAIO, { ...TRANSP, ...lado }) } T.ferro = M(VL, FERRO, lado); T.tacha = M(TACHA_V, `varying vec3 w;varying float l;void main(){vec3 c=mix(amarela,linha,l);refle_=gl_FrontFacing?1.6:0.;sai(noAr(nublado(c),w));}`, lado); T.obra = M(OBRA_VERT, OBRA); T.cimento = M(VL, CIMENTO, lado); T.agua = M(VMUNDO(['', '']), AGUA, lado)
     const chapa = (f, t) => M('varying vec2 u;varying vec3 w;void main(){u=uv;w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', f, lado, { t: { value: t } }), feitas = new Map(); T.placa = (t, f) => { if (!feitas.has(t)) feitas.set(t, chapa(f, t)); return feitas.get(t) }
     T.arvore = Object.fromEntries(Object.keys(MOLDE).map(k => [k, M(VARVORE(k), ARVORE(k), lado, { t: { value: fig[k] } })]))
     T.fumo = fumo(); T.gotas = M(J.gotas.material.vertexShader.replace('uniform float desce,chuva;', 'uniform float desce,chuva;').replace('(.0030+L*.00085)', `(.0060+L*.0021)`), `varying vec2 q;varying float a;void main(){o0=vec4(corChuva*(1.-.55*noite),step(.03,a)*.60*(1.-step(.92,abs(q.y))));}`, { ...TRANSP, ...lado }, { camVel: J.gotas.material.uniforms.camVel, desce: J.gotas.material.uniforms.desce })
@@ -261,7 +268,7 @@ export function pintor(J) {
   ve(J.abobada, T => T.ceu); J.longe.children.forEach((o, i) => ve(o, T => T.longe[i])); ve(J.nuvem.m, T => T.fumo); ve(J.gotas, T => T.gotas); ve(J.voo, T => T.voo); ve(J.folhas.m, T => T.folhas); ve(J.marcas.m, T => T.marcas); ve(J.jato.m, T => T.jato); ve(J.trilha.m, T => T.trilha); ve(J.veu.m, T => T.veu); const fixas = L, doMundo = new Map()
   // cada pista e um mundo com as suas pecas; trocar de pista e trocar essa parte da lista
   function mundo(w, ja) { if (!doMundo.has(w)) { L = []; w.solo.children.forEach(o => ve(o, T => T.chao)); w.asfalto.children.forEach(o => ve(o, T => T[o.userData.tinta || 'pista'], T => T[o.userData.tinta || 'pista']))
-      w.cerca.children.forEach(o => { const { tinta, t } = o.userData; ve(o, T => t ? T.placa(t, tinta === 'faixa' ? FAIXA : PLACA) : T[tinta], T => t ? T[tinta](t) : T[tinta]) }); w.verde.children.forEach(o => ve(o, T => T.arvore[o.userData.tipo])); w.obras?.grupo.children.forEach(o => ve(o, T => T.obra, T => T.obra)); doMundo.set(w, L) } L = [...fixas, ...doMundo.get(w)]; if (ja) A.troca(e) }
+      w.cerca.children.forEach(o => { const { tinta, t } = o.userData; ve(o, T => t ? T.placa(t, tinta === 'faixa' ? FAIXA : tinta === 'verde' ? VERDE : PLACA) : T[tinta], T => t ? T[tinta](t) : T[tinta]) }); w.verde.children.forEach(o => ve(o, T => T.arvore[o.userData.tipo])); w.obras?.grupo.children.forEach(o => ve(o, T => T.obra, T => T.obra)); doMundo.set(w, L) } L = [...fixas, ...doMundo.get(w)]; if (ja) A.troca(e) }
   // CARROS: cada um entra com as proprias cores e luzes (mats) e a propria sombra; a original do jogo fica escondida e a desenhada aparece no lugar
   function veste(C) { const T = e < 3 ? feito : null; for (const [o, m] of C.pecas) o.material = T ? tintaDoCarro(T, m, C.cu.sombra) : m; for (const s of [...C.enfeites, C.chao]) s.layers.set(T ? 5 : 0); C.chao2.layers.set(T ? 0 : 5); if (T) C.chao2.material = sombraDoCarro(C.cu) }
   function registra(K, mats) { for (const [n, m] of Object.entries(mats)) nomes.set(m, n); const C = { posto: K.posto, pecas: [], enfeites: [], chao: K.chao, chao2: new THREE.Mesh(K.chao.geometry, K.chao.material), cu: K.chao.material.uniforms }; K.posto.traverse(o => { if (o.isSprite) { if (!o.userData.sinal) C.enfeites.push(o) } else if (o.isMesh && o !== K.chao) C.pecas.push([o, o.material]) })
@@ -269,7 +276,7 @@ export function pintor(J) {
   let e = 3, feito = null, W = 1, H = 1, pr = 1, relogio = 0, passo = 0, filtro = null, bits = false // bits: o filtro de pixel, por cima de qualquer um dos dois visuais
   // a oficina trocou pecas de um carro que ja estava na cena
   function renova(K) { const C = carros.find(c => c.posto === K.posto); if (!C) return; C.pecas = C.pecas.filter(([o]) => !o.userData.oficina); K.posto.traverse(o => { if (o.isMesh && o.userData.oficina) C.pecas.push([o, o.userData.tinta]) }); veste(C) }
-  const A = { registra, renova, mundo, get estilo() { return e },
+  const A = { registra, renova, mundo, esquece(w) { for (const p of doMundo.get(w) || []) p.cartao?.dispose(); doMundo.delete(w) }, get estilo() { return e },
     pixel(v) { if (v === bits) return; bits = v; if (v) filtro ||= filtroPixel(R); else filtro?.solta(); A.tamanho(W, H, pr) }, get pixel_() { return bits },
     tamanho(w, h, p) { W = w; H = h; pr = p; if (bits) return filtro.tamanho(w, h, cam); R.setPixelRatio(p); R.setSize(w, h, false); cam.aspect = w / h },
     troca(novo) { e = novo; const T = e < 3 ? feito ||= faz() : null; if (!T) reais ||= J.reais(); for (const p of L) { p.o.material = T ? p.qual(T) : p.real ? p.real(reais) : p.m; if (p.o.isInstancedMesh && p.o.userData.tinta !== 'obra') p.o.geometry = T ? p.cartao ||= cartao({ geometry: p.g }) : p.g } for (const C of carros) veste(C); A.tamanho(W, H, pr) },
