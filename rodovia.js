@@ -1,0 +1,43 @@
+// O CENARIO DA RODOVIA: a arvore caida que vira tunel, o penhasco com a cachoeira, o mar, as ilhas e as placas de freada. Tudo feito de conta, sem baixar nada.
+import { THREE } from './estudio.js'
+import { ATOS, SOL, altoDaPista, ruido, mix, suave } from './estrada.js'
+const { sin, cos, PI, min, max, hypot, abs, floor } = Math
+export function cenarioDaRodovia(e, ter) {
+  const g = new THREE.Group(), liso = new THREE.MeshBasicMaterial(), N = e.N, le = i => ((i % N) + N) % N, val = (v, i) => { const a = floor(i), o = i - a; return mix(v[le(a)], v[le(a + 1)], o) }
+  const ponto = (i, q, alto) => { const p = { y: val(e.y, i), inc: val(e.inc, i), esq: 13, dir: 13 }; return [val(e.x, i) - val(e.tz, i) * q, altoDaPista(p, q) + alto, val(e.z, i) + val(e.tx, i) * q] }
+  // uma folha de pontos: linhas x colunas. f devolve [x, y, z, luz, dado...]; para = direcao para onde a frente dela olha
+  const folha = (tinta, nl, nc, f, para, fura) => { const P = [], L = [], D = [], I = []; for (let a = 0; a <= nl; a++) for (let b = 0; b <= nc; b++) { const [x, y, z, l, ...d] = f(a, b); P.push(x, y, z); L.push(l); D.push(d[0] || 0, d[1] || 0, d[2] || 0); if (a < nl && b < nc && !fura?.(a, b)) { const o = a * (nc + 1) + b; I.push(o, o + 1, o + nc + 1, o + 1, o + nc + 2, o + nc + 1) } }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('luz', new THREE.Float32BufferAttribute(L, 1)); G.setAttribute('dado', new THREE.Float32BufferAttribute(D, 3)); G.setIndex(I); G.computeVertexNormals()
+    if (para) { const n = G.attributes.normal, m = ((nl >> 1) * (nc + 1) + (nc >> 1)), v = para(); if (n.getX(m) * v[0] + n.getY(m) * v[1] + n.getZ(m) * v[2] < 0) for (let k = 0; k < n.array.length; k++) n.array[k] *= -1 }
+    G.computeBoundingSphere(); const o = new THREE.Mesh(G, liso); o.userData.tinta = tinta; g.add(o); return o }
+
+  // ---- A ARVORE CAIDA: um tronco oco deitado em cima da estrada. Casca por fora, madeira escura por dentro, bocas quebradas e raizes numa ponta
+  { const { a, b } = e.tunel, C = 40, S = 26, m_ = (a + b) >> 1, solQ = -SOL[0] * e.tz[m_] + SOL[2] * e.tx[m_], cs = Math.round((Math.atan2(SOL[1], solQ) + .42) / (PI + .84) * C), brilho = i => max(...e.fendas.map(f => Math.exp(-(((i - f) / 1.6) ** 2)))),
+      fenda = (s, c) => e.fendas.some((f, k) => s === Math.round((f - a) / (b - a) * S) && c >= cs - 4 + k % 2 && c < cs + 3 + k % 2), ang = c => -.42 + (PI + .84) * c / C, dente = (c, ponta) => (ruido(c * .55 + ponta * 40, 3) - .35) * 4.6 / e.passo // ate onde a boca avanca em cada ponto da volta
+    const anel = (s, c, fora) => { const t = s / S, i = mix(a - dente(c, 1), b + dente(c, 2), t), A = ang(c), rg = ruido(c * .8, s * .35) - .5, rx = 12 + (fora ? 2.6 + 1.6 * rg + 1.3 * max(0, ruido(c * 1.7 + 9, s * .12) - .45) : .8 * rg), ry = 9.4 + (fora ? 2.9 + 1.5 * rg : .7 * rg), p = ponto(i, cos(A) * rx, 0); p[1] = val(e.y, i) + sin(A) * ry + (fora ? 0 : 0); return [p, i, A] }
+    folha('casca', S, C, (s, c) => { const [p, i, A] = anel(s, c, true); return [...p, .35 + .65 * ter.luz(p[0], p[1] + 1, p[2]), A, i * e.passo, 0] }, () => [0, 1, 0], fenda)
+    folha('casca', S, C, (s, c) => { const [p, i, A] = anel(s, c, false), t = s / S; return [...p, .12 + .88 * max(suave(.22, 0, t), suave(.78, 1, t), .75 * brilho(i)), A, i * e.passo, 1] }, () => [0, -1, 0], fenda)
+    // o raio de sol que entra por cada rachadura e desce ate a pista
+    e.fendas.forEach((f, k) => { for (const o of [-.35, .35]) folha('raio', 6, 6, (n, c) => { const t = n / 6, u = c / 6, A = ang(cs - 4 + k % 2 + u * 7), q = mix(cos(A) * 11.6, mix(-4.5, 4.5, solQ > 0 ? 1 - u : u) - solQ * 3, t), p = ponto(f + o * (1 + t), q, 0); p[1] = val(e.y, f) + mix(sin(A) * 9, .1, t); return [...p, 1, u, t, 0] }) })
+    for (const s of [0, S]) folha('casca', 1, C, (k, c) => { const [p, i, A] = anel(s, c, !!k); return [...p, .75, A * 3, i * e.passo + k * 3, 0] }, () => { const i = le(s ? b : a), v = s ? 1 : -1; return [e.tx[i] * v, 0, e.tz[i] * v] })
+    // raizes: saem da boca de tras e se abrem; do lado de fora da pista elas chegam ao chao
+    for (let r = 0; r < 11; r++) { const A = -.1 + (PI + .2) * r / 10, L = 7 + 6 * ruido(r * 3.1, 8), gros = .75 + .6 * ruido(r * 2.3, 1), torce = (ruido(r * 1.7, 5) - .5) * 1.1; folha('casca', 7, 6, (k, c) => { const t = k / 7, R = 1 + t * L / 13 * (sin(A) > .8 ? .55 : 1), an = A + torce * t * t, cx = cos(an) * 13.6 * R, cy = sin(an) * 11 * R + 1.2 * t * t, u = c / 6 * 2 * PI, e0 = gros * (1 - .86 * t), p = ponto(b + (.5 + t * L * .55) / e.passo, cx + cos(u) * e0 * cos(an), 0); p[1] = val(e.y, b) + cy + cos(u) * e0 * sin(an); const o = sin(u) * e0, i = le(b); return [p[0] + e.tx[i] * o, p[1], p[2] + e.tz[i] * o, .7, u, t * L * 2, 0] }) }
+    // cipos pendurados nas duas bocas, sempre acima dos carros
+    for (let k = 0; k < 22; k++) { const boca = k % 2, A = .55 + (PI - 1.1) * ruido(k * 5.3, 2), i = boca ? b - 1.4 : a + 1.4, q = cos(A) * 11.4, y0 = sin(A) * 9.2, cai = min(1.2 + 3.2 * ruido(k * 2.7, 7), y0 - 4.2); if (cai < .6) continue; folha('casca', 4, 1, (n, c) => { const t = n / 4, p = ponto(i, q + (c - .5) * .34 * (1 - .5 * t) + .15 * sin(t * 5 + k), 0); p[1] = val(e.y, i) + y0 - cai * t; return [...p, .5 + .5 * ruido(k, n), c, t * 6, 2] }) } }
+
+  // ---- O PENHASCO: paredao de pedra do lado de dentro dos S, com a cachoeira no meio
+  { const a = e.em(ATOS.penhasco[0]), S = (ATOS.penhasco[1] - ATOS.penhasco[0]) / 5 | 0, H = s => 27 * suave(0, .22, s / S) * suave(1, .74, s / S) * (.82 + .4 * ruido(s * .31, 4)), F = 8
+    const pedra = (s, f) => { const i = a + s * 2.5, h = H(s), t = f / (F - 1), W = val(e.dir, i) + 2.6; if (f === F) { const p = ponto(i, W + 30, 0); p[1] = ter.altura(p[0], p[2]) - 1; return [p, i] } const fundo = t * 4.6 + 2.6 * (ruido(s * .9 + 3, f * 1.3) - .5) + 1.6 * (ruido(s * 2.3, f * 2.9 + 6) - .5), p = ponto(i, W + fundo + 1.4, 0); p[1] = val(e.y, i) - 1.5 + (h + 1.5) * t; return [p, i] }
+    folha('rocha', S, F, (s, f) => { const [p, i] = pedra(s, f); return [...p, ter.luz(p[0] - 3 * val(e.tx, i), p[1] + 1, p[2]) * .8 + .2, 0, 0, 0] }, () => { const i = le(a + S * 1.25 | 0); return [e.tz[i], .3, -e.tx[i]] })
+    const m = (e.em(3277) - a) / 2.5; folha('queda', 10, 5, (f, c) => { const t = f / 10, s = m + (c / 5 - .5) * mix(2.2, 3.4, t), i = a + s * 2.5, h = H(m) - .4, p = ponto(i, val(e.dir, i) + 2.6 + (1 - t) * 4.4 + .1 + .5 * sin(c), 0); p[1] = val(e.y, i) - .3 + h * (1 - t); return [...p, 1, c / 5, t * h, 0] }) }
+
+  // ---- O MAR e as ilhas
+  let cx = 0, cz = 0; for (let i = 0; i < N; i++) { cx += e.x[i] / N; cz += e.z[i] / N } { const P = 64; folha('agua', 1, P, (r, k) => [cx + cos(k / P * 2 * PI) * r * 3000, e.mar, cz + sin(k / P * 2 * PI) * r * 3000, 1], () => [0, 1, 0]).name = 'mar' }
+  for (const [s, longe, raio, alto] of [[2700, 470, 60, 58], [2850, 640, 95, 44], [2990, 420, 34, 40], [3180, 560, 70, 76], [3330, 380, 28, 34], [2450, 700, 110, 70]]) { const i = e.em(s), [x, , z] = ponto(i, -longe, 0); folha('chao', 9, 26, (r, k) => { const t = r / 9, A = k / 26 * 2 * PI, R = raio * t * (.78 + .5 * ruido(cos(A) * 1.6 + s, sin(A) * 1.6 + 4)), h = e.mar - 5 + (alto + 5) * (1 - t ** 1.7) * (.8 + .4 * ruido(cos(A) * t * 3 + s, sin(A) * t * 3)); return [x + cos(A) * R, h, z + sin(A) * R, 1] }, () => [0, 1, 0]) }
+
+  // ---- PLACAS DE FREADA: 150, 100 e 50 metros antes de cada curva que pede freio, do lado de fora
+  const placa = n => { const c = document.createElement('canvas'); c.width = 192; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 192, 96); x.fillStyle = '#fff'; x.font = '600 78px Jost, "Century Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 96, 52); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t }, telas = { 150: placa('150'), 100: placa('100'), 50: placa('50') }
+  for (const [s, lado] of [[1535, 1], [1818, -1], [4006, -1]]) for (const m of [150, 100, 50]) { const i = e.em(s - m), W = (lado > 0 ? e.dir[i] : e.esq[i]) + 1, [x, y, z] = ponto(i, lado * (W + .95), 2.4), nx = -e.tz[i], nz = e.tx[i], P = [], T = []; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x + nx * u * .95, y + v * .5, z + nz * u * .95); T.push((u + 1) / 2, (v + 1) / 2) }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); G.setIndex([0, 1, 2, 0, 2, 3]); G.computeBoundingSphere(); const o = new THREE.Mesh(G, liso); o.userData = { tinta: 'faixa', t: telas[m] }; g.add(o) }
+  return [...g.children]
+}
