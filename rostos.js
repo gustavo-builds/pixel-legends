@@ -30,14 +30,14 @@ export function fazRosto(tela) {
   }
   // d: rpm, vel (km/h), turbo e nitro (0 a 1), usa (nitro aberto), troca (hora de subir a marcha)
   return (R, d, pixel) => {
-    if (!W) return; const P = W > H * 1.6 ? LARGO : SO, q = min(1, max(0, d.rpm / R.giros.max)), v = min(1, d.vel / R.vel.max), k = [round(q * 540), P === LARGO ? [round(v * 540), round(d.turbo * 60), round(d.nitro * 60)] : 0, +d.troca, +d.usa, +pixel].join(); if (k === antes) return; antes = k
+    if (!W) return; const P = W > H * 1.6 ? LARGO : SO, q = min(1, max(0, d.rpm / R.giros.max)), v = min(1, d.vel / R.vel.max), k = [round(q * 540), P === LARGO ? [round(v * 540), round(d.turbo * 60), round(d.nitro * 60)] : 0, +d.troca, +d.usa, d.fogo, +pixel].join(); if (k === antes) return; antes = k
     const L = pixel ? round(W / 2) : round(W * min(2, devicePixelRatio || 1)), e = L / P.w, h = round(P.h * e); const novo = feito !== `${L},${+pixel}`; if (novo) { feito = `${L},${+pixel}`; tela.width = fixo.width = L; tela.height = fixo.height = h; f.setTransform(e, 0, 0, e, 0, 0); f.clearRect(0, 0, P.w, P.h); rosto(R, P, e, pixel, P) }
     const linha = (x, y, a, r0, r1, l, cor) => { if (!pixel) { g.setTransform(e, 0, 0, e, 0, 0); g.strokeStyle = cor; g.lineWidth = l; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + cos(a) * r0, y + sin(a) * r0); g.lineTo(x + cos(a) * r1, y + sin(a) * r1); g.stroke(); return } g.fillStyle = cor; for (let s = r0 * e; s <= r1 * e; s += .5) g.fillRect(round(x * e + cos(a) * s - 1), round(y * e + sin(a) * s - 1), 2, 2) }
     const bola = (x, y, r, cor, g = tela.getContext('2d')) => { if (!pixel) { g.setTransform(e, 0, 0, e, 0, 0); g.fillStyle = cor; g.beginPath(); g.arc(x, y, r, 0, 2 * PI); g.fill(); return } g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = cor; const X = round(x * e), Y = round(y * e), n = Math.ceil(r * e); for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) if (hypot(i + .5, j + .5) < r * e) g.fillRect(X + i, Y + j, 1, 1) }, [cx, cy, cr] = P.giros
     if (novo) { bola(cx, cy, cr * .285, R.aro, f); bola(cx, cy, cr * .24, '#0a0a0c', f); if (P === LARGO) { bola(P.vel[0], P.vel[1], P.vel[2] * .09, R.aro, f); for (const [x, y, r] of P.luz) { bola(x, y, r, '#08080a', f); bola(x, y, r * .74, '#54100e', f) } } } // o miolo e as lampadas apagadas ficam no fundo, que so se desenha uma vez
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, L, h); g.drawImage(fixo, 0, 0)
     const ponteiro = ([x, y, r], q, r0) => linha(x, y, ang(q), r * r0, r * .86, max(r * .058, 1.4 / e), R.ponteiro)
-    if (P === LARGO) { ponteiro(P.vel, v, .11); for (const [[x, y, r], q, cor] of [[P.nitro, d.nitro, d.usa ? '#d6f6ff' : '#58c4f2'], [P.turbo, d.turbo, R.ponteiro]]) linha(x, y + r * .12, MEIA[0] + (MEIA[1] - MEIA[0]) * min(1, max(0, q)), 0, r * .70, max(r * .07, 1 / e), cor)
+    if (P === LARGO) { ponteiro(P.vel, v, .11); for (const [[x, y, r], q, cor] of [[P.nitro, d.nitro, d.fogo || (d.usa ? '#d6f6ff' : '#58c4f2')], [P.turbo, d.turbo, R.ponteiro]]) linha(x, y + r * .12, MEIA[0] + (MEIA[1] - MEIA[0]) * min(1, max(0, q)), 0, r * .70, max(r * .07, 1 / e), cor)
       if (d.troca) for (const [x, y, r] of P.luz) bola(x, y, r * .74, '#ff3b2c') }
     ponteiro(P.giros, q, .31); if (d.troca) bola(cx, cy, cr * .24, R.alerta)
   }

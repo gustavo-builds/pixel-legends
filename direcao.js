@@ -2,7 +2,7 @@
 // Cada pneu e calculado sozinho: quanto peso tem em cima, em que piso esta e quanto escorrega. O resto (sair de frente, rodar, travar) nasce disso.
 import { naPista, altoDaPista, poca, mix, lim, suave, ASFALTO } from './estrada.js'
 import { FICHAS } from './garagem.js'
-import { dirige, curvaNaFrente } from './pilotagem.js'
+import { dirige, curvaNaFrente, viaDaqui } from './pilotagem.js'
 const { min, max, abs, sin, cos, tan, atan, atan2, exp, sign, hypot, sqrt, floor, PI } = Math
 const volta = a => atan2(sin(a), cos(a)), G = 9.81
 // A ficha de cada carro vem da garagem. tras/frente = distancia do centro de peso ate os eixos; adere = quanto o pneu segura no [seco, molhado]; reparte = quanto da forca vai para tras; corrida = forca a mais so na rodovia, para todos chegarem juntos
@@ -40,6 +40,7 @@ function pisoDe(e, o, i, q, molhado, v) {
   if (a < (e.asfalto || ASFALTO)) { o.tipo = 'asfalto'; o.poca = molhado > .05 ? poca(e, i, q) * molhado : 0
     // numa poca, acima de uns 65 km/h, o pneu comeca a boiar na agua (aquaplanagem)
     o.mu = segura(molhado) * (1 - .52 * o.poca * suave(16, 30, abs(v))) }
+  else if (e.atalho && a > 10.5 && q * e.atalho.lado > 0 && i >= e.atalho.a && i <= e.atalho.b) { o.tipo = 'terra'; o.fora = 1; o.mu = mix(.80, .66, molhado) * segura(0) } // atalho de terra: mais curto, mas o pneu segura menos e o chao puxa
   else { o.tipo = 'asfalto'; o.fora = 1; o.mu = segura(molhado) * .93 } // acostamento e area de escape: pavimentados, seguram um pouco menos e freiam um pouco
   return o
 }
@@ -166,7 +167,7 @@ export function anda(e, c, { gas = 0, freio = 0, volante = 0, mao = 0 }, dt) {
   // re: com o carro parado, o freio vira marcha a re
   if (!c.re && freio > .1 && gas < .1 && !mao && c.v < .3) c.parado = (c.parado || 0) + dt; else c.parado = 0
   if (c.parado > .25) c.re = true; if (c.re && (gas > .1 || (freio < .05 && abs(c.v) < .3))) { if (c.v > -.4) c.re = false }
-  if (c.nova) { const frente = curvaNaFrente(e, c); for (let k = max(1, Math.ceil(dt / .005)), j = k; j--;) dirige(c, { gas, freio, volante, mao }, dt / k, { F0, A, R, mu, gx, frente }); cambio(c, c.re ? freio : gas, c.re ? gas : freio, dt); c.chute = 9; /* sem tranco no carro: a marcha se ouve e a camera sente de leve */ return depois(e, c, p0, volante, gas, dt) } // voce no volante (pilotagem.js). A troca de marcha aqui e so som
+  if (c.nova) { const frente = curvaNaFrente(e, c), via = viaDaqui(e, c); for (let k = max(1, Math.ceil(dt / .005)), j = k; j--;) dirige(c, { gas, freio, volante, mao }, dt / k, { F0, A, R, mu, gx, frente, via }); cambio(c, c.re ? freio : gas, c.re ? gas : freio, dt); c.chute = 9; /* sem tranco no carro: a marcha se ouve e a camera sente de leve */ return depois(e, c, p0, volante, gas, dt) } // voce no volante (pilotagem.js). A troca de marcha aqui e so som
   // freio de mao + acelerador com o carro parado: segura a frente, solta a traseira e queima pneu
   derrapa(c, gas, freio, volante, mao, mu, dt, limpo)
   // SOLTOU O PE NA ENTRADA DA CURVA (so na rodovia): o peso vai para a frente e o bico morde ate 25% mais. Vale por menos de meio segundo e so recarrega pisando de novo: e um toque, nao um jeito de andar

@@ -3,7 +3,7 @@
 import { lim, mix, suave, altoDaPista } from './estrada.js'
 import { adiante } from './parceiros.js'
 const { abs, min, max, sin, cos, hypot, floor, ceil, atan, tan, exp, PI } = Math
-const COPA = { araucaria: [2.6, 14], mata: [3.4, 9], moita: [1.4, 2.2], sequoia: [2.8, 44], palmeira: [1, 11], samambaia: [1.4, 1.8] } // raio e altura de cada tipo de planta, no tamanho 1
+const COPA = { araucaria: [2.6, 14], mata: [3.4, 9], moita: [1.4, 2.2], sequoia: [2.8, 44], palmeira: [1, 11], samambaia: [1.4, 1.8], pinheiro: [2.9, 14], ipe: [3, 8], iperosa: [3, 8], capim: [.8, 1.6], hortensia: [1.2, 1.5], pedra: [1.3, 1.5] } // raio e altura de cada tipo de planta, no tamanho 1
 export function novoCinema(e, ter, plantas) {
   const N = e.N, P = e.passo, G = 14, grade = new Map(); let semente = 7; const dado = () => (semente = (semente * 16807) % 2147483647) / 2147483647
   for (const a of plantas) { const t = COPA[a.tipo], k = floor(a.x / G) * 4096 + floor(a.z / G); if (!grade.has(k)) grade.set(k, []); grade.get(k).push([a.x, a.z, a.y + t[1] * a.tam, (t[0] * a.tam) ** 2]) }

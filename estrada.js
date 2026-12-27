@@ -63,6 +63,8 @@ export function fazEstrada(id = 'serra', contra = false) {
   // 5) area de escape: do lado de fora das curvas fortes o guard-rail se afasta, abre devagar e fecha devagar depois da curva
   const folga = [new Float32Array(N), new Float32Array(N)] // [esquerda, direita]
   for (const t of trechos) { if (!t.r || t.r > 130 || t.graus < 25) continue; const mais = rapida ? (t.r < 60 ? 8.5 : 5) : t.r < 45 ? 8 : t.r < 80 ? 5 : 3, a = t.s + .12 * t.L, b = t.s + t.L + 8, lado = folga[t.lado > 0 ? 0 : 1]; for (let i = 0; i < N; i++) { const s = de(i) * dx, abre = mais * 6, v = mais * suave(a - abre, a, s) * suave(b + abre * 1.3, b, s); lado[i] = max(lado[i], v) } }
+  // O ATALHO (v83): no cotovelo de raio 50 a cerca de DENTRO recua e sobra uma faixa de terra. Corta uns 20 m, mas segura menos. Onde e terra: e.atalho = { a, b, lado } em indices
+  if (rapida) { const t = trechos.find(t => t.r === 50), lado = t.lado, A = t.s - 26, B_ = t.s + t.L + 26, v = folga[lado > 0 ? 1 : 0], dentro = []; for (let i = 0; i < N; i++) { const s = de(i) * dx, f = 16 * suave(A - 34, A + 14, s) * suave(B_ + 34, B_ - 14, s); v[i] = max(v[i], f); if (f > .3) dentro.push(i) } e.atalho = { a: dentro[0], b: dentro.at(-1), lado } }
   for (let i = 0; i < N; i++) { let c = 1; for (const p of e.cruza) for (const m of [p.cima, p.baixo]) { const d = min((i - m + N) % N, (m - i + N) % N) * PASSO; c = min(c, suave(m === p.cima ? 25 : 14, m === p.cima ? 74 : 64, d)) } e.esq[i] = BORDA + folga[0][i] * c; e.dir[i] = BORDA + folga[1][i] * c }
   if (rapida) { fazLinha(e); e.em = s => ((Math.round((contra ? L - s : s) / PASSO) - zero) % N + N) % N; e.trecho = (a, b) => contra ? [e.em(b), e.em(a)] : [e.em(a), e.em(b)]; e.vitrine = e.em(F.vitrine); e.nevoas = [[4170, 3], [4470, -4], [4760, 2], [120, -3], [420, 4], [690, -2], [1290, 3]].map(([m, q], n) => { const i = e.em(m % L), Q = q * S; return [e.x[i] - e.tz[i] * Q, e.y[i] + .6, e.z[i] + e.tx[i] * Q, 9 + n % 3 * 1.5] }) /* neblina baixa entre os pinheiros */; e.metro = i => ((CHEGADA + S * i * PASSO) % L + L) % L // de metros do tracado para indice, e o contrario
     { const [a, b] = e.trecho(...ATOS.tunel); e.tunel = { a, b } } e.escuro = new Float32Array(N); for (let i = e.tunel.a; i <= e.tunel.b; i++) e.escuro[i] = suave(e.tunel.a, e.tunel.a + 5, i) * suave(e.tunel.b, e.tunel.b - 5, i)
@@ -143,17 +145,34 @@ export function planta(e, t, quantas = 10500) {
   return L
 }
 
-// Na rodovia cada trecho tem as suas plantas: sequoias e samambaias no alto, mata na descida, palmeiras na praia. As da beira da estrada sao postas uma a uma, em fila, para dar velocidade
+// Na rodovia cada trecho tem as suas plantas (v83), para se saber onde esta so de olhar: pinheiral fechado no alto, campo aberto com capim e pedra, alameda de ipes depois do tunel, mata fechada na descida, coqueiral e duna na praia, araucarias na volta. As da beira sao postas uma a uma, em fila, para dar velocidade
+const TRECHOS = [['pinhal', 4180, 5400], ['campo', 230, 740], ['ipes', 990, 1420], ['mata', 1420, 2440], ['praia', 2440, 3200], ['costa', 3200, 3480], ['altos', 3480, 4180]]
+const MISTURA = { // tipo e a parte dele; juntas = quanto da mata comum nasce ali
+  pinhal: { juntas: 1.25, tipos: [['pinheiro', .42], ['sequoia', .10], ['samambaia', .28], ['mata', .10], ['moita', .10]] },
+  campo: { juntas: .34, tipos: [['capim', .60], ['pedra', .13], ['ipe', .05], ['iperosa', .03], ['araucaria', .06], ['moita', .13]] },
+  ipes: { juntas: .75, tipos: [['ipe', .16], ['iperosa', .13], ['mata', .28], ['capim', .22], ['moita', .21]] },
+  mata: { juntas: 1.35, tipos: [['mata', .50], ['araucaria', .11], ['samambaia', .24], ['iperosa', .02], ['moita', .13]] },
+  praia: { juntas: .8, tipos: [['palmeira', .34], ['capim', .46], ['moita', .20]] },
+  costa: { juntas: .8, tipos: [['mata', .34], ['capim', .30], ['pedra', .12], ['moita', .24]] },
+  altos: { juntas: .55, tipos: [['araucaria', .26], ['capim', .42], ['pedra', .12], ['hortensia', .06], ['moita', .14]] } }
+export const RASTEIRA = /moita|samambaia|capim|hortensia|pedra/
 function plantaNaRodovia(e, t) {
-  const r = dado(2026), L = [], X = (t.nx - 1) * t.passo, Z = (t.nz - 1) * t.passo, TAM = { sequoia: [.32, .50] /* pinheiro de beira de estrada: 15 a 23 m */, palmeira: [.85, 1.25], samambaia: [.8, 1.6], araucaria: [.75, 1.25], mata: [.7, 1.35], moita: [.6, 1.3] }, noTunel = i => i > e.tunel.a - 9 && i < e.tunel.b + 9, alto = m => m > ATOS.sequoias[0] || m < ATOS.sequoias[1]
-  const nasce = (tipo, x, z, p, tam) => { let y = solo(t, p, x, z); if (p.i > e.tunel.a && p.i < e.tunel.b) y = max(y, morroDoTunel(e, p.i, p.q)); L.push({ x, y: y - .25, z, tipo, tam: tam ?? mix(...TAM[tipo], r()), gira: r() * 2 * PI, tom: r(), luz: t.luz(x, y + 5, z) }) }
-  const fila = (de_, ate, cada, tipo, perto, longe) => { for (let m = de_; m < ate; m += cada) for (const s of [-1, 1]) { const i = e.em(m + (s > 0 ? cada / 2 : 0) + (r() - .5) * cada * .5); if (noTunel(i)) continue; const q = s * ((s > 0 ? e.dir[i] : e.esq[i]) + mix(perto, longe, r())), x = e.x[i] - e.tz[i] * q, z = e.z[i] + e.tx[i] * q, p = naPista(e, x, z, i); if (abs(p.q) - (p.q > 0 ? p.dir : p.esq) < perto - .8) continue; nasce(tipo, x, z, p) } }
-  fila(4180, e.L + 1420, 13, 'sequoia', 3.8, 10); fila(4180, e.L + 1420, 9, 'samambaia', 1.8, 4); fila(ATOS.praia[0], ATOS.praia[1], 15, 'palmeira', 2.4, 3.6)
-  for (let c = 0; c < 150000 && L.length < 9500; c++) { const x = t.x0 + r() * X, z = t.z0 + r() * Z, cel = t.celula(x, z), a = abs(t.dist[cel]), sorteio = r(), t1 = r()
-    const p = naPista(e, x, z, t.perto[cel]), emCima = p.i > e.tunel.a + 2 && p.i < e.tunel.b - 2; if ((a < 2 && !emCima) || a > 190) continue; if (sorteio > (suave(.26, .52, ruidos(x * .02 + 70, z * .02)) * .9 + .16) * mix(1, .22, suave(30, 160, a))) continue
-    const h = t.altura(x, z), fora = hypot(x - p.px, z - p.pz) - (p.q > 0 ? p.dir : p.esq), m = e.metro(p.i), praia = h < 9.5; if (h < e.mar + .9 || (praia && r() > .30)) continue
+  const r = dado(2026), L = [], X = (t.nx - 1) * t.passo, Z = (t.nz - 1) * t.passo, TAM = { sequoia: [.32, .50] /* 15 a 23 m */, pinheiro: [.7, 1.25], palmeira: [.85, 1.25], samambaia: [.8, 1.6], araucaria: [.75, 1.25], mata: [.7, 1.35], moita: [.6, 1.3], ipe: [.8, 1.25], iperosa: [.8, 1.25], capim: [.7, 1.3], hortensia: [.7, 1.1], pedra: [.5, 1.7] }, noTunel = i => i > e.tunel.a - 9 && i < e.tunel.b + 9
+  const trecho = m => (TRECHOS.find(([, a, b]) => m >= a && m < b || m + e.L >= a && m + e.L < b) || ['mata'])[0]
+  const nasce = (tipo, x, z, p, tam) => { let y = solo(t, p, x, z); if (p.i > e.tunel.a && p.i < e.tunel.b) y = max(y, morroDoTunel(e, p.i, p.q)); L.push({ x, y: y - (tipo === 'pedra' ? .45 : .25), z, tipo, tam: tam ?? mix(...TAM[tipo], r()), gira: r() * 2 * PI, tom: r(), luz: t.luz(x, y + 5, z) }) }
+  const fila = (de_, ate, cada, tipo, perto, longe, chance = 1) => { for (let m = de_; m < ate; m += cada) for (const s of [-1, 1]) { const i = e.em(m + (s > 0 ? cada / 2 : 0) + (r() - .5) * cada * .5); if (noTunel(i) || r() > chance) continue; const q = s * ((s > 0 ? e.dir[i] : e.esq[i]) + mix(perto, longe, r())), x = e.x[i] - e.tz[i] * q, z = e.z[i] + e.tx[i] * q, p = naPista(e, x, z, i); if (abs(p.q) - (p.q > 0 ? p.dir : p.esq) < perto - .8) continue; nasce(typeof tipo === 'string' ? tipo : tipo[floor(r() * tipo.length)], x, z, p) } }
+  fila(4180, e.L + 240, 8.5, ['pinheiro', 'pinheiro', 'pinheiro', 'sequoia'], 3.4, 8); fila(4180, e.L + 240, 15, 'pinheiro', 9, 15); fila(4180, e.L + 240, 9, ['samambaia', 'hortensia'], 1.6, 3)
+  fila(240, 740, 5, 'capim', 1.3, 4.5); fila(260, 740, 46, ['ipe', 'araucaria', 'pedra'], 6, 13)
+  fila(990, 1420, 14, ['ipe', 'iperosa'], 3.6, 5); fila(990, 1420, 7, ['capim', 'hortensia', 'moita'], 1.4, 2.8)
+  fila(1420, 2430, 10, 'mata', 4.4, 7.5); fila(1420, 2430, 30, 'araucaria', 8, 15, .8); fila(1420, 2430, 8, 'samambaia', 1.6, 3.4)
+  fila(ATOS.praia[0], ATOS.praia[1], 15, 'palmeira', 2.4, 3.6); fila(2440, 3190, 6, 'capim', 1.6, 5, .75)
+  fila(3480, 4180, 5.5, 'capim', 1.3, 4.5, .85); fila(3480, 4180, 34, ['araucaria', 'araucaria', 'pedra'], 5, 11); fila(3900, 4180, 6, 'hortensia', 1.4, 2.4)
+  for (let c = 0; c < 170000 && L.length < 9500; c++) { const x = t.x0 + r() * X, z = t.z0 + r() * Z, cel = t.celula(x, z), a = abs(t.dist[cel]), sorteio = r(), t1 = r()
+    const p = naPista(e, x, z, t.perto[cel]), emCima = p.i > e.tunel.a + 2 && p.i < e.tunel.b - 2; if ((a < 2 && !emCima) || a > 190) continue; const m = e.metro(p.i), B = MISTURA[emCima ? 'pinhal' : trecho(m)]; if (sorteio > (suave(.26, .52, ruidos(x * .02 + 70, z * .02)) * .9 + .16) * mix(1, .22, suave(30, 160, a)) * (a > 90 ? 1 : B.juntas)) continue
+    const h = t.altura(x, z), fora = hypot(x - p.px, z - p.pz) - (p.q > 0 ? p.dir : p.esq), praia = h < 9.5; if (h < e.mar + .9 || (praia && r() > .45)) continue
     const costa = p.q * e.s < 0 && m > 2440 && m < 3520; if (costa && r() > .4) continue // do lado do mar so planta baixa e palmeira: a vista fica aberta
-    const tipo = emCima ? t1 < .34 ? 'sequoia' : t1 < .74 ? 'mata' : 'moita' : praia || costa ? t1 < (costa && !praia ? .25 : .7) ? 'palmeira' : 'moita' : alto(m) ? t1 < .16 ? 'sequoia' : t1 < .46 ? 'samambaia' : t1 < .78 ? 'mata' : 'moita' : t1 < .03 ? 'sequoia' : t1 < .12 ? 'araucaria' : t1 < .58 ? 'mata' : 'moita'
-    if ((!emCima && fora < (/moita|samambaia/.test(tipo) ? 3.2 : 5.5)) || (noTunel(p.i) && (p.i < e.tunel.a + 3 || p.i > e.tunel.b - 3) && fora < 22) || (p.q * e.s > 0 && m > ATOS.penhasco[0] - 10 && m < ATOS.penhasco[1] + 10 && fora < 36)) continue; nasce(tipo, x, z, p) }
+    let tipo = 'moita', soma = 0; for (const [k, parte] of (praia || costa ? MISTURA.praia : B).tipos) { soma += parte; if (t1 < soma) { tipo = k; break } } if (a > 60 && RASTEIRA.test(tipo) && tipo !== 'moita') tipo = r() < .5 ? 'moita' : praia || costa ? 'palmeira' : 'mata' // longe da pista ninguem ve planta baixa
+    if (tipo === 'palmeira' && costa && !praia && r() > .4) continue
+    if ((!emCima && fora < (RASTEIRA.test(tipo) ? 3.2 : 5.5)) || (noTunel(p.i) && (p.i < e.tunel.a + 3 || p.i > e.tunel.b - 3) && fora < 22) || (p.q * e.s > 0 && m > ATOS.penhasco[0] - 10 && m < ATOS.penhasco[1] + 10 && fora < 36)) continue; nasce(tipo, x, z, p) }
   return L
 }

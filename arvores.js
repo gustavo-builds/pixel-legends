@@ -2,12 +2,18 @@
 // A figura guarda o relevo (para o sol bater do lado certo), o que e tronco e o recorte. Quem escolhe a cor e o estilo.
 import { THREE } from './estudio.js'
 import { dado } from './estrada.js'
-const { sqrt, sin, cos, atan2, PI, max, min, hypot, floor, ceil } = Math, VAR = 4
-export const MOLDE = { mata: { l: 7.2, a: 7.6, w: 128, h: 136 }, moita: { l: 4.2, a: 2.7, w: 112, h: 72 }, araucaria: { l: 11.2, a: 17, w: 144, h: 216 }, sequoia: { l: 14, a: 46, w: 128, h: 420 }, palmeira: { l: 10, a: 12.6, w: 280, h: 352 }, samambaia: { l: 4, a: 2.1, w: 120, h: 63 } }
+const abs_ = Math.abs, { sqrt, sin, cos, atan2, PI, max, min, hypot, floor, ceil } = Math, VAR = 4
+export const MOLDE = { mata: { l: 7.2, a: 7.6, w: 128, h: 136 }, moita: { l: 4.2, a: 2.7, w: 112, h: 72 }, araucaria: { l: 11.2, a: 17, w: 144, h: 216 }, sequoia: { l: 14, a: 46, w: 128, h: 420 }, palmeira: { l: 10, a: 12.6, w: 280, h: 352 }, samambaia: { l: 4, a: 2.1, w: 120, h: 63 },
+  pinheiro: { l: 7.4, a: 15, w: 112, h: 224 }, ipe: { l: 7.6, a: 7.8, w: 128, h: 132 }, iperosa: { l: 7.6, a: 7.8, w: 128, h: 132 }, capim: { l: 2.6, a: 1.7, w: 112, h: 72 }, hortensia: { l: 3, a: 1.7, w: 112, h: 64 }, pedra: { l: 2.8, a: 1.6, w: 96, h: 56 } }
 
 function figura(tipo, r) { // tufos: x, y, z (quanto vem para a frente), raios. fios: tronco e galhos, em bolinhas
   const T = [], F = [], fio = (x0, y0, x1, y1, e0, e1, sobe = 0) => { const n = ceil(hypot(x1 - x0, y1 - y0) / .07); for (let i = 0; i <= n; i++) { const t = i / n; F.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + sobe * t * t, e0 + (e1 - e0) * t]) } }
   if (tipo === 'mata') { fio(0, 0, (r() - .5) * .5, 3.6, .24, .15); fio(0, 2.2, -1.1, 3.8, .12, .07); fio(0, 2.5, 1.2, 4, .12, .07); const n = 8 + floor(r() * 3); for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + r() * .6, d = 1.0 + r() * .75, t = 1.02 + r() * .42; T.push([cos(a) * d * 1.18, 4.75 + sin(a) * d * .92, (r() - .5) * 1.4, t, t * .86]) } T.push([0, 4.9, .9, 1.7, 1.45], [(r() - .5) * 1.4, 5.7, .7, 1.2, 1.0]) }
+  if (tipo === 'pinheiro') { fio(0, 0, 0, 14, .26, .08); for (let y = 2.6; y < 14.6; y += .95) { const k = (y - 2.6) / 12, L = 3.15 * (1 - k) ** .85 + .25; for (let i = 0; i < 5; i++) { const x = (i / 4 - .5) * 2 * L * (.88 + r() * .2); T.push([x, y - abs_(x) * .28 + (r() - .5) * .2, 1.2 - abs_(x) * .4 - k * .3, .62 - .25 * k + r() * .2, .50 - .16 * k]) } } T.push([0, 14.5, .3, .2, .45]) }
+  if (/^ipe/.test(tipo)) { fio(0, 0, (r() - .5) * .5, 3.2, .20, .14); for (const s of [-1, 1]) { fio(0, 1.9, s * 1.7, 4.4, .13, .06); fio(0, 2.6, s * .8, 5.4, .11, .05) } const n = 15; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + r() * .5, d = .7 + r() * 1.5, t = .52 + r() * .42; T.push([cos(a) * d * 1.3, 5.1 + sin(a) * d * .85, (r() - .5) * 1.6, t, t * .8]) } } // copa rala, em nuvenzinhas de flor
+  if (tipo === 'capim') for (let i = 0; i < 26; i++) { const x = (r() - .5) * 1.5, inc = x * .45 + (r() - .5) * .35, h = .8 + r() * .75; for (let k = 0; k <= 9; k++) { const t = k / 9; T.push([x * .7 + inc * t * t, h * t, (r() - .5) * .4, .055 * (1.25 - t * .7), .10]) } }
+  if (tipo === 'hortensia') { for (let i = 0; i < 6; i++) T.push([(i / 5 - .5) * 1.9, .42 + r() * .2, -.4, .5, .42]); for (let i = 0; i < 10; i++) T.push([(r() - .5) * 2.1, .55 + r() * .75, .5 + r() * .3, .23, .20, 1]) }
+  if (tipo === 'pedra') for (let i = 0; i < 4; i++) { const t = .45 + r() * .4; T.push([(i / 3 - .5) * 1.4, .15 + r() * .35, (r() - .5) * .5, t, t * .78]) }
   if (tipo === 'moita') { const n = 5 + floor(r() * 2); for (let i = 0; i < n; i++) { const t = .55 + r() * .35; T.push([(i / (n - 1) - .5) * 2.5, .50 + r() * .55, (r() - .5) * .8, t, t * .85]) } T.push([(r() - .5) * .8, 1.15, .5, .85, .72]) }
   if (tipo === 'araucaria') { fio(0, 0, (r() - .5) * .3, 13.9, .30, .15) // o candelabro: galhos que saem retos e viram para cima, com um tufo na ponta
     for (const [y, L, n] of [[10.7 + r() * .4, 4.3, 4], [12.2, 3.7, 4], [13.4, 2.4, 3]]) for (let i = 0; i < n; i++) { const lado = i % 2 ? -1 : 1, k = (i >> 1) ? .52 + r() * .16 : .92 + r() * .10, x = lado * L * k, z = (i >> 1) ? 1.1 : (r() - .5) * .6, yb = y + (r() - .5) * .35; fio(0, yb, x, yb + .15, .11, .06, .95); const t = 1.02 + r() * .28; T.push([x, yb + 1.45, z, t, t * .52], [x * .72, yb + 1.0, z - .3, t * .72, t * .36]) }
@@ -17,10 +23,10 @@ function figura(tipo, r) { // tufos: x, y, z (quanto vem para a frente), raios. 
   const pena = (x0, y0, ang, L, cai, e0) => { for (let k = 1; k <= 22; k++) { const t = k / 22, x = x0 + cos(ang) * L * t, y = y0 + sin(ang) * L * t - cai * t * t, z = (1 - t) * .3 + (r() - .5) * .3, c = e0 * (1.5 - t * .95) * (.8 + r() * .5); T.push([x, y, z, e0 * .5, e0 * .42]); T.push([x + cos(ang) * c * .35, y - c * .75, z - .1, e0 * .34, c]) } } // uma folha comprida que se curva com o peso
   if (tipo === 'palmeira') { const x = (r() - .5) * 2.2; fio(0, 0, x * .55, 5, .30, .20); fio(x * .55, 5, x, 9.3, .20, .17); const n = 9; for (let i = 0; i < n; i++) pena(x, 9.4, -.12 + (PI + .24) * (i + r() * .5) / n, 3.2 + r() * .7, 2.1 + r() * 1.3, .34); T.push([x, 9.3, .8, .5, .42]) }
   if (tipo === 'samambaia') for (let i = 0; i < 9; i++) pena(0, .1, .18 + (PI - .36) * (i + r() * .5) / 9, 1.5 + r() * .5, .75, .17)
-  return { T: T.map(t => [...t, r() * 6.28, r() * 6.28, .3 + r() * .7]), F }
+  return { T: T.map(([x, y, z, a, b, flor]) => [x, y, z, a, b, r() * 6.28, r() * 6.28, tipo === 'hortensia' ? flor ? .9 : .4 : .3 + r() * .7]), F }
 }
 function pinta(tipo) {
-  const { l, a, w, h } = MOLDE[tipo], W = w * VAR, D = new Uint8Array(W * h * 4), r = dado({ mata: 5, moita: 8, araucaria: 13, sequoia: 21, palmeira: 34, samambaia: 55 }[tipo])
+  const { l, a, w, h } = MOLDE[tipo], W = w * VAR, D = new Uint8Array(W * h * 4), r = dado({ mata: 5, moita: 8, araucaria: 13, sequoia: 21, palmeira: 34, samambaia: 55, pinheiro: 89, ipe: 144, iperosa: 145, capim: 233, hortensia: 377, pedra: 610 }[tipo])
   for (let v = 0; v < VAR; v++) { const { T, F } = figura(tipo, r), poe = (i, j, nx, ny, b) => { if (i < 3 || i > w - 4 || j < 0 || j > h - 3) return; const k = (j * W + v * w + i) * 4; D[k] = nx * 127 + 128; D[k + 1] = ny * 127 + 128; D[k + 2] = b * 255; D[k + 3] = 255 }
     for (const [x, y, e] of F) { const ci = (x / l + .5) * w, cj = y / a * h, ri = max(.7, e / l * w); for (let j = floor(cj - ri); j <= cj + ri; j++) for (let i = floor(ci - ri); i <= ci + ri; i++) { const dx = (i + .5 - ci) / ri, dy = (j + .5 - cj) / ri; if (dx * dx + dy * dy <= 1) poe(i, j, dx, 0, 0) } }
     const zb = new Float32Array(w * h).fill(-99); let cy = 0; for (const t of T) cy += t[1] / T.length

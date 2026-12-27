@@ -4,7 +4,7 @@ import { THREE } from './estudio.js'
 import { PROPS as PECAS } from './props.js'
 import { VEICULOS } from './transito.js'
 import { altoDaPista, naPista, suave } from './estrada.js'
-const { abs, min, max, sin, cos, hypot, random, PI, floor } = Math, PROPS = { ...PECAS, ...VEICULOS }
+const { abs, min, max, sin, cos, hypot, random, PI, floor, round } = Math, PROPS = { ...PECAS, ...VEICULOS }
 // quantas obras em cada pista e o que elas tem. fecha = metros de asfalto que os cones tomam; barreira = so onde o carro nao passa de lado
 const PLANO = { campo: { quantas: 2, fecha: 2.5, soltos: [[8, 5], [26, 9], [44, 5], [62, 9]] /* slalom */, barreira: false }, rodovia: { quantas: 4, linha: 1.5, /* o tracado passa perto, no lado de la: quem erra um pouco ou briga por posicao leva cone */ fecha: 3.9, soltos: [[12, 3.1], [21, 2.2], [30, 3.3], [38, .9], [47, 2.7], [56, 1.7]], barreira: true }, serra: { quantas: 3, fecha: 1.5, soltos: [[16, 3.4], [31, 2.1], [45, 3.8]], barreira: false } }, COMPRE = 64 // metros de cada obra
 const MB = { m: .62, y: .4, tira: .035, raio: .55 }, LEVES = { cone: { m: 1, y: .35 }, tambor: { m: .7, y: .5 }, cavalete: { m: .6, y: .5 }, desvio: { m: .5, y: .8 }, barreira: MB, barreiraB: MB, seta: { m: .4, y: .9, tira: .10, raio: .8 }, carro: { m: .34, y: 0, tira: .26, raio: 2.2, largo: .95, roda: true }, van: { m: .24, y: 0, tira: .34, raio: 2.6, largo: 1.05, roda: true }, guincho: { m: .2, y: 0, tira: .38, raio: 2.6, largo: 1.1, roda: true } } // m: quanto da velocidade do carro a peca leva; y: meio da altura; tira: quanto o carro perde; roda: veiculo parado, que nao voa: leva o tranco, escorrega e gira no chao
@@ -17,6 +17,13 @@ export function ondeTemObra(e) {
     if (ok && torto < 1 / 260) boas.push({ i, torto, lado: linha > 0 ? -1 : 1, livre: abs(linha) }) }
   const L = []; for (const b of boas.sort((a, b) => (e.linha ? abs(a.livre - P.linha) - abs(b.livre - P.linha) : 0) || a.torto - b.torto)) if (L.length < P.quantas && L.every(o => longe(o.i, b.i, 420))) L.push(b)
   return L.sort((a, b) => a.i - b.i) }
+
+// ILHA NO MEIO DA PISTA (v83): cones que abrem e barreiras no centro; tem de escolher um lado. So onde o tracado ja passa longe do meio (os rivais seguem pelo lado deles) e com 120 m de vista antes
+export function ondeTemIlha(e, zonas) { if (!e.voltas) return []; const N = e.N, le = i => ((i % N) + N) % N, longe = (i, j, d) => { const a = abs(le(i) - le(j)); return min(a, N - a) * e.passo > d }, L = [], boas = []
+  for (let i = 0; i < N; i += 3) { if (!longe(i, 0, 260) || !longe(i, e.alto, 200) || !longe(i, e.vitrine, 120) || !e.saltos.every(s => longe(i, s, 220)) || le(i) > e.tunel.a - 80 && le(i) < e.tunel.b + 80 || !zonas.every(z => longe(i, z.i + 16, 190))) continue
+    let folga = 99, torto = 0; for (let j = -45; j < 28; j++) { const c = le(i + j); torto = max(torto, abs(e.k[c])); if (j > -14 && j < 26) folga = min(folga, abs(e.linha[c])) } if (torto < 1 / 235 && folga > 5.2) boas.push({ i, folga }) }
+  for (const b of boas.sort((a, b) => b.folga - a.folga)) if (L.length < 3 && L.every(o => longe(o.i, b.i, 600))) L.push({ i: b.i, lado: 1, ilha: true })
+  return L }
 
 // CARRO QUEBRADO no acostamento, com cones atras: longe das obras, do tunel, dos saltos e da largada. Fica fora do tracado: so pega quem abre demais
 export function ondeTemQuebrado(e, zonas) { if (!e.voltas) return []; const N = e.N, le = i => ((i % N) + N) % N, longe = (i, j, d) => { const a = abs(le(i) - le(j)); return min(a, N - a) * e.passo > d }, L = []
@@ -44,11 +51,15 @@ export function novasObras(e) {
       poe('seta', m(a + 14), s * (W0 + .95)); for (const k of [a - 2.4, a - 1.2]) poe('tambor', m(k), s * (Q + .3 + (a - k) * .35)) } else for (const k of [24, 32, 40]) poe('tambor', m(k), s * (W0 - .15)) }
   // o caminhao da equipe, estacionado atras das barreiras, em uma obra sim, outra nao
   if (P.barreira) zonas.forEach((o, n) => { if (n % 2 === 0) poe('guincho', o.i + 46 / e.passo, o.lado * (W0 + .82), PI) })
-  const quebrados = ondeTemQuebrado(e, zonas); quebrados.forEach((o, n) => { const s = o.lado, Q = W0 + .55; poe(n % 2 ? 'van' : 'carro', o.i, s * Q, PI + s * .05); for (const [k, q] of [[7, .9], [12, .3], [18, -.35]]) poe('cone', o.i - k / e.passo, s * (Q + q)) })
+  const ilhas = ondeTemIlha(e, zonas); e.ilhas = ilhas.map(o => o.i) /* os rivais leem daqui (parceiros.js) */; for (const o of ilhas) { const m = k => o.i + k / e.passo; for (const s of [-1, 1]) for (let k = 0; k <= 20; k += 4) poe('cone', m(k), s * (.1 + 1.25 * k / 20)) // a ponta da seta de cones
+    poe('tambor', m(23), 0); poe('seta', m(25), 0); for (const s of [-1, 1]) for (let k = 27; k < 43; k += 1.27) poe(round(k) % 2 ? 'barreiraB' : 'barreira', m(k), s * .95, PI / 2); for (const s of [-1, 1]) for (const k of [45, 49]) poe('cone', m(k), s * (1.2 - (k - 43) * .14)); const L_ = e.linha[le(o.i)] > 0 ? 1 : -1; poe('desvio', m(-70), L_ * (W0 + .8)) }
+  // O ATALHO: barreiras separam a terra do asfalto; a seta e os tambores mostram a entrada
+  if (e.atalho) { const { a, b, lado } = e.atalho, V = lado > 0 ? e.dir : e.esq; let ini = -1, fim = -1; for (let i = a; i <= b; i++) if (V[le(i)] > 25.5) { if (ini < 0) ini = i; fim = i } const n = floor((fim - ini) * e.passo / 5); for (let k = 0; k <= n; k++) poe(k % 2 ? 'barreiraB' : 'barreira', ini + (fim - ini) * k / n, lado * 11.6, PI / 2); for (const i of [ini, fim]) for (const d of [2, 5]) poe('tambor', i + (i === ini ? -d : d) / e.passo, lado * 11.6); poe('seta', ini - 5, lado * 11.6) }
+  const quebrados = ondeTemQuebrado(e, [...zonas, ...ilhas, ...(e.atalho ? [{ i: (e.atalho.a + e.atalho.b) / 2 }] : [])]); quebrados.forEach((o, n) => { const s = o.lado, Q = W0 + .55; poe(n % 2 ? 'van' : 'carro', o.i, s * Q, PI + s * .05); for (const [k, q] of [[7, .9], [12, .3], [18, -.35]]) poe('cone', o.i - k / e.passo, s * (Q + q)) })
   const porTipo = {}; for (const p of pecas) (porTipo[p.id] ||= []).push(p); const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), UM = new THREE.Vector3(1, 1, 1), QT = new THREE.Quaternion(), EU = new THREE.Euler()
   const escreve = p => { const k = p.leve ? p.leve.y : 0; EU.set(p.g[0], p.h + p.g[1], p.g[2], 'YXZ'); QT.setFromEuler(EU); V.set(0, k, 0).applyQuaternion(QT); const baixo = k * abs(cos(p.g[2])) + .19 * abs(sin(p.g[2])); p.malha.setMatrixAt(p.n, M4.compose(new THREE.Vector3(p.x - V.x, p.y + baixo - V.y, p.z - V.z), QT, UM)); p.malha.instanceMatrix.needsUpdate = true }
   for (const [id, L] of Object.entries(porTipo)) { const m = malha(id, L.length); L.forEach((p, n) => { p.malha = m; p.n = n; escreve(p) }); g.add(m) }
-  const soltas = pecas.filter(p => p.leve), O = { grupo: g, zonas, quebrados, pecas, derrubados: 0,
+  const soltas = pecas.filter(p => p.leve), O = { grupo: g, zonas, ilhas, quebrados, pecas, derrubados: 0,
     volta() { for (const p of soltas) if (p.solto) { [p.x, p.y, p.z, p.h] = p.casa; p.solto = false; p.g = [0, 0, 0]; escreve(p) } O.derrubados = 0 },
     // carros = [{ c, F }]: c anda na fisica, F.quina e meio tamanho dele. bateu(forca, peca, carro) avisa quem faz o som
     anda(dt, carros, bateu) { if (!(dt > 0)) return; for (const p of soltas) { let livre = p.solto

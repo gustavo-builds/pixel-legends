@@ -8,6 +8,7 @@ import { NOITE_GLSL, NUVENS } from './noite.js'
 import { filtroPixel } from './pixel.js'
 import { FOLHA_VERT } from './folhas.js'
 import { OBRA_VERT } from './obras.js'
+import { RASTEIRA } from './estrada.js'
 const cor = h => { const n = parseInt(h.slice(1), 16); return `vec3(${[n >> 16, n >> 8 & 255, n & 255].map(v => (v / 255).toFixed(4)).join()})` }
 
 // ---------- As tintas: sombra, meio-tom, luz ----------
@@ -16,7 +17,7 @@ const TINTAS = { // o visual colorido: dia claro, cores cheias, tudo fosco. O vo
   mato: ['#2f8450', '#5cb350', '#9ad657'], terra: ['#8c5a48', '#c4825a', '#e9b583'], pedra: ['#68748a', '#98a2b0', '#cfd3d6'], asfalto: ['#596176', '#7d8494', '#989eaa'], linha: '#ffffff', amarela: '#ffc22e', cal: ['#8d97a8', '#bcc4ce', '#eceff1'],
   ferro: ['#7b899c', '#b5c0cc', '#f0f4f7'], mata: ['#1b664d', '#36964f', '#86c750'], araucaria: ['#1b6350', '#2f8f5b', '#74c25a'], moita: ['#2c8450', '#55b251', '#a5d850'], tronco: ['#6d4a40', '#b07c58'], fumo: ['#ccd6e4', '#ffffff'], tinta: '#222c3e', vidro: ['#1f2a3c', '#33445c', '#4c627e'], poca: '#a9d6f0', chuva: '#e3f0f8', nubA: '#6f8ba4', nubB: '#b3c4d1',
   // as tintas da rodovia
-  sequoia: ['#185c48', '#2f8854', '#78b852'], palmeira: ['#1f8055', '#43b058', '#a3da55'], samambaia: ['#23804a', '#4bb04f', '#9cd852'], casca: ['#4d3c36', '#7a6052', '#a68970'], areia: ['#d9b98a', '#f5dda6', '#fff2cc'], raso: '#46cbd0', folha0: '#f08a3c', folha1: '#ffd04a' }
+  sequoia: ['#185c48', '#2f8854', '#78b852'], palmeira: ['#1f8055', '#43b058', '#a3da55'], samambaia: ['#23804a', '#4bb04f', '#9cd852'], casca: ['#4d3c36', '#7a6052', '#a68970'], areia: ['#d9b98a', '#f5dda6', '#fff2cc'], raso: '#46cbd0', pinheiro: ['#164a45', '#226a50', '#4f9a58'], ipe: ['#c98a1c', '#f7bd2a', '#ffe36a'], iperosa: ['#a8487c', '#dd77a4', '#f7b3c8'], capim: ['#8f9a48', '#c4c060', '#ecdf8e'], hortensia: ['#2c7a50', '#4aa455', '#8cc858'], flor: ['#4a62c4', '#7d92ea', '#c0c8fa'], folha0: '#f08a3c', folha1: '#ffd04a' }
 const F3 = (k, v) => v.map((c, i) => `#define ${k}${i} ${cor(c)}`).join('\n')
 const defs = Object.entries(TINTAS).map(([k, v]) => Array.isArray(v) ? F3(k, v) : `#define ${k} ${cor(v)}`).join('\n')
 
@@ -33,9 +34,9 @@ vec3 tres(vec3 s,vec3 m,vec3 l,float v){return mix(mix(s,m,ms(.30,v)),l,ms(.70,v
 const vec3 LUAR=vec3(.095,.195,.335);
 vec3 enluara(vec3 c){float g=dot(c,vec3(.3,.59,.11));return mix(c,mix(vec3(g),c,.62)*LUAR*1.62*lua*mix(.40,1.,luaB)+vec3(.012,.014,.04)*mix(.6,1.,luaB),noite);}
 vec3 anoitece(vec3 c,vec3 p){if(noite<.004)return c;vec3 L=luzDosCarros(p);float g=dot(c,vec3(.3,.59,.11));L=pow(min(L*(.55+.7*g),vec3(1.7)),vec3(.72));vec3 r_=min(max(enluara(c)+luar_*1.55*luaB,c*min(L,vec3(1.12)))+c*LUAR*.5*min(L,vec3(1.)),vec3(1.));if(ft.w!=0.&&lata_<.5){vec3 h=luzDaChama(p);float z=max(h.r,h.b);if(z>.01)r_=mix(r_,c*mix(vec3(1.),h/z,.72)*1.06,min(z*.9,.80));} /* o fogo do escape TROCA a cor do chao: somado ao azul da noite, o laranja virava rosa */return mix(c,r_,noite);} // o claro (faixa, placa) devolve mais luz: e o que brilha de noite
-vec3 corAr(vec3 v){return mix(mix(mix(arF,arQ,smoothstep(.1,.9,dot(normalize(vec3(v.x,0.,v.z)),normalize(vec3(sol.x,0.,sol.z)))*.5+.5)),nubB,chuva),mix(vec3(.055,.135,.27)*mix(.36,1.,luaB)+vec3(.075,.16,.19)*pow(contraLua(v),7.),vec3(.10,.115,.20),chuva),noite)+claraoEm(v)*vec3(.050,.062,.090)+raioL*vec3(.13,.16,.22);}
+vec3 corAr(vec3 v){return mix(mix(mix(arF,arQ,smoothstep(.1,.9,dot(normalize(vec3(v.x,0.,v.z)),normalize(vec3(sol.x,0.,sol.z)))*.5+.5)),nubB,chuva)*mix(vec3(1.),vec3(.95,.62,.60),tarde),mix(vec3(.055,.135,.27)*mix(.36,1.,luaB)+vec3(.075,.16,.19)*pow(contraLua(v),7.),vec3(.10,.115,.20),chuva),noite)+claraoEm(v)*vec3(.050,.062,.090)+raioL*vec3(.13,.16,.22);}
 vec3 comNevoa(vec3 c,vec3 p){vec2 k=nevoa(p);return mix(c,mix(vec3(.95,.97,.98),vec3(.17,.21,.36)*mix(.45,1.,luaB)+vec3(.50,.46,.36)*k.y,noite),k.x);}
-vec3 noAr(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);float f=1.-exp(-pow(d*.0021*(1.+2.2*chuva),1.25)),n=(1.-.75*rod)*exp(-max(p.y+16.,0.)/17.)*(1.-exp(-d*.006));f=1.-(1.-f)*(1.-n*.85);f+=(1.-f)*noite*(1.-chuva)*.42*pow(contraLua(v/d),5.)*smoothstep(12.,170.,d);return comNevoa(mix(anoitece(c,p)+c*((raioN.z+raioM.z)*vec3(.13,.16,.23)*mix(.5,1.,noite)+raioL*vec3(.62,.70,.86)*mix(.30,1.,noite)),corAr(v/d),min(f,1.)),p);}
+vec3 noAr(vec3 c,vec3 p){c*=mix(vec3(1.),vec3(.82,.60,.68),tarde);vec3 v=p-cameraPosition;float d=length(v);float f=1.-exp(-pow(d*.0021*(1.+2.2*chuva),1.25)),n=(1.-.75*rod)*exp(-max(p.y+16.,0.)/17.)*(1.-exp(-d*.006));f=1.-(1.-f)*(1.-n*.85);f+=(1.-f)*noite*(1.-chuva)*.42*pow(contraLua(v/d),5.)*smoothstep(12.,170.,d);return comNevoa(mix(anoitece(c,p)+c*((raioN.z+raioM.z)*vec3(.13,.16,.23)*mix(.5,1.,noite)+raioL*vec3(.62,.70,.86)*mix(.30,1.,noite)),corAr(v/d),min(f,1.)),p);}
 void sai(vec3 c){c+=(h1(floor(gl_FragCoord.xy*.8))-.5)*.006;o0=vec4(c,1.);}
 vec3 nublado(vec3 c){float l=dot(c,vec3(.3,.59,.11));return mix(c,mix(vec3(l),c,.42)*vec3(.70,.84,.90),chuva);}
 float longeDe(vec3 p){return length(p-cameraPosition);}
@@ -50,6 +51,7 @@ const CEU = `varying vec3 d;${NUVENS}void main(){vec3 v=normalize(d);float y=max
  c=mix(c,astro,(1.-chuva)*(exp(-a*a*14.)*.55+1.-smoothstep(.10,.115,a)));
  float nv=rd(vec2(v.x*3.2+4.,y*17.))*.55+rd(vec2(v.z*3.2+9.,y*17.+7.))*.45+(rd(v.xz*14.+y*30.)-.5)*.10;nv*=smoothstep(.03,.10,y)*(1.-smoothstep(.34,.62,y));
  c=mix(c,mix(mix(ceuC,nuvem,ms(.68,nv)),mix(nubB,vec3(.8),.2),chuva),ms(.58,nv)*.95);
+ if(tarde>.004){c=mix(c,mix(mix(vec3(.96,.55,.34),vec3(.62,.36,.48),smoothstep(0.,.30,faixa)),vec3(.24,.22,.44),smoothstep(.22,.65,faixa))*mix(1.,.72,chuva)+(c-.6)*.35,tarde);c=mix(c,vec3(.95,.90,.84),tarde*(1.-chuva)*(1.-smoothstep(.044,.047,acos(clamp(dot(v,luaP),-1.,1.)))));}
  if(noite>.004){vec3 k=mix(vec3(.060,.155,.315),vec3(.020,.055,.145),smoothstep(.0,.5,faixa))*mix(.36,1.,luaB);k=mix(k,k*.75+.02,chuva);vec2 e=v.xz/(1.+y)*62.,ce=floor(e);k=mix(k,vec3(.80,.88,1.),(1.-chuva)*.62*(1.-.95*luaB*smoothstep(.72,.97,max(dot(v,luaP),0.)))*step(mix(.925,.965,luaB),h1(ce+3.))*(1.-smoothstep(.10,.16+.08*h1(ce),length(fract(e)-.5)))*smoothstep(.05,.2,y)*(.45+.55*h1(ce+8.)));
   vec2 nn=nuvensDaNoite(v,1.);nn.x*=1.-.75*chuva;{float cl=max(dot(v,luaP),0.),c4=cl*cl*cl*cl*luaB;vec3 nu=mix(vec3(.040,.100,.210),vec3(.115,.245,.42),smoothstep(.22,.42,nn.y));nu=mix(nu,mix(vec3(.18,.35,.54),vec3(.42,.61,.76),c4),smoothstep(.56,.74,nn.y)*.85);nu=nu*mix(.32,1.,luaB)+c4*vec3(.05,.06,.08);k=mix(k,nu,smoothstep(.10,.55,nn.x)*.92);}float al=acos(clamp(dot(v,luaP),-1.,1.));vec2 ql=vec2(dot(v,normalize(vec3(-luaP.z,0.,luaP.x))),v.y-luaP.y);k+=luaB*(1.-chuva)*(exp(-al*al*9.)*vec3(.095,.185,.25)+exp(-al*al*1.9)*vec3(.022,.064,.10)+vec3(.025,.05,.065)*(1.-smoothstep(.078,.082,al)));k=mix(k,vec3(.93,.985,1.)*(1.-vec3(.34,.19,.08)*ms(.52,rd(ql*60.+3.))-vec3(.10,.06,.03)*ms(.6,rd(ql*95.))),luaB*(1.-chuva)*(1.-smoothstep(.044,.047,al))*(1.-.45*smoothstep(.35,.95,nn.x)));c=mix(c,k,noite);}c+=nuvemAcesa(v)*.85;
  sai(comNevoa(c,cameraPosition+v*300.));}`
@@ -67,7 +69,7 @@ const CHAO = `varying vec3 w,n;varying float l;void main(){vec3 m=normalize(n);f
 // Na rodovia tudo isso fica 'larg' vezes mais largo, e b.w guarda 10 + a faixa do tracado de corrida (a borracha escura que mostra por onde ir). l negativo = dentro do tunel
 // cones e barreiras: a cor da peca com tres tons de luz
 const OBRA = `varying vec3 w,n,tom;void main(){vec3 m=normalize(n);float v=max(dot(m,sol),0.)*.75+m.y*.18+.22;v=mix(v,.45+m.y*.15,chuva);vec3 c=tom*mix(vec3(.84,.80,.88),vec3(1.),dg(.34,v))*mix(1.,1.06,dg(.72,v));o0=vec4(noAr(nublado(c),w),1.);}`
-const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec2 marcos;vec3 q;vec4 b;${ESPELHO}${LAMPADAS}
+const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec4 marcos;vec3 q;vec4 b;${ESPELHO}${LAMPADAS}
  float mo_;float fx(float c,float m){float a=fwidth(q.x)*.8;return 1.-smoothstep(m-a,m+a,abs(q.x-c));}
  void main(){q=vec3(q_.x/larg,q_.yz);b=vec4(b_.xy/larg,b_.z,b_.w*(1.-rod));float tun=clamp(-l,0.,1.);mo_=molhado*(1.-.9*smoothstep(0.,.5,tun));vec3 m=normalize(n);float a=abs(q.x),W=q.x>0.?b.y:b.x,g=rd(w.xz*.7),f=rd(w.xz*2.6),D=longeDe(w),perto=1.-smoothstep(16.,60.,D);
  float v=max(dot(m,sol),0.)*max(l,0.)*1.5+(g-.5)*.08;v=mix(v,.46+(g-.5)*.3,chuva);float bate=ms(.35,v),dentro=mix(.78,1.,bate);
@@ -85,7 +87,7 @@ const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec2 
  float t0=(q.y+a*1.25)/4.6,ft=fwidth(t0),li=1.-smoothstep(.12-ft,.12+ft,abs(fract(t0)-.5));asf=mix(asf,linha*dentro,li*esc*(1.-dg(W-.35,a))*(1.-smoothstep(.22,.5,ft))*.62);
  // pintura: dupla amarela no meio, tracejado entre as faixas, linha cheia na beira
  float fy=fwidth(q.y)/9.,tr=smoothstep(.0,fy+.001,fract(q.y/9.))*(1.-smoothstep(.40-fy,.40+fy,fract(q.y/9.)));
- asf=mix(asf,amarela*dentro,mix(max(fx(.17,.07),fx(-.17,.07)),fx(0.,.10)*mix(tr,.4,smoothstep(.12,.4,fy)),rod));asf=mix(asf,linha*dentro,max(max(fx(3.3,.075),fx(-3.3,.075))*(1.-rod)*mix(tr,.4,smoothstep(.12,.4,fy)),max(fx(6.1,.09),fx(-6.1,.09))));
+ float tA=mix(max(fx(.17,.07),fx(-.17,.07)),fx(0.,.10)*mix(tr,.4,smoothstep(.12,.4,fy)),rod),tB=max(max(fx(3.3,.075),fx(-3.3,.075))*(1.-rod)*mix(tr,.4,smoothstep(.12,.4,fy)),max(fx(6.1,.09),fx(-6.1,.09)));asf=mix(asf,amarela*dentro,tA);asf=mix(asf,linha*dentro,tB);refle_=.10*max(tA,tB)*(1.-.75*molhado);
  if(rod>.5){float y3=abs(fract(q.y/9.+.2)-.5)*9.,ol=(1.-smoothstep(.09+.3*corre,.09+.3*corre+fy*9.,4.5-y3))*(1.-smoothstep(60.,150.,D));asf=mix(asf,mix(linha,vec3(1.),.4)*dentro,ol*max(fx(5.84,.06),fx(-5.84,.06)));asf=mix(asf,mix(amarela,vec3(1.),.35)*dentro,ol*max(fx(.20,.05),fx(-.20,.05)));}
  // zebra vermelha e creme por dentro das curvas
  float ze=step(mix(.0100,.0030,rod),sign(q.x)*b.z)*dg(6.32,a)*(1.-dg(7.05,a)),fz=fwidth(q.y)/3.2,zc=fract(q.y/3.2);asf=mix(asf,mix(disco*.92,linha,mix(step(.5,zc),.5,smoothstep(.25,.6,fz)))*dentro,ze);
@@ -99,6 +101,7 @@ const PISTA = `varying vec3 w,n,q_;varying vec4 b_;varying float l;uniform vec2 
  asf=mix(asf,vec3(.93,.22,.13),dg(.22,lt)*.75*max(mo_,.0)*mix(.55,1.,noite));asf=mix(asf,vec3(1.,.95,.80),dg(.30,lf)*farol*(1.-noite)*.42);
  // para fora: uma beirada de concreto embaixo do guard-rail e o barranco
  vec3 barro=tres(terra0,terra1,terra2,v),mt=tres(mato0,mato1,mato2,v+(f-.5)*.3),cl=tres(cal0,cal1,cal2,mix(v,min(v,.5),b.w));float ing=1.-m.y;
+ {float ax=abs(q_.x),te=step(marcos.z,q.y)*step(q.y,abs(marcos.w))*step(0.,q_.x*marcos.w);if(te>0.){float Wm=W*larg,ilha=smoothstep(19.,23.,Wm)*(1.-dg(12.9,ax+(f-.5)*1.2)),su=1.-smoothstep(.25,.5,abs(abs(ax-19.)-.8));asf=mix(asf,mix(barro*(1.-.16*su),mt,ilha),dg(10.3,ax+(g-.5)*1.4));}} // o atalho de terra, com um canteiro de mato entre ele e o asfalto
  vec3 fora=mix(cl,mix(mt,barro,dg(.31,ing+(g-.5)*.5)),dg(W+.42,a+(f-.5)*.12)*(1.-step(.5,b.w)));
  fora=mix(fora,tres(areia0,areia1,areia2,v+.12),rod*dg(.5,1.-smoothstep(7.2,9.6,w.y+(g-.5)*2.)));
  if(corre>.01){float r2=rd(vec2(q_.x*2.6+40.,q.y*.07)),p2=corre*(1.-smoothstep(16.,80.,D));fora*=1.-.20*p2*dg(.60,r2)+.10*p2*(1.-dg(.32,r2));}float na=dg(W-.12,a);vec3 c=mix(asf,fora,na);
@@ -125,8 +128,8 @@ const FERRO = `varying vec3 w,n;varying float l;void main(){vec3 v=normalize(w-c
 const PLACA = `varying vec2 u;varying vec3 w;uniform sampler2D t;void main(){float k=texture2D(t,u).r;vec3 c=gl_FrontFacing?mix(tinta,amarela,dg(.5,k)):mix(ferro1,ferro0,.35);refle_=gl_FrontFacing?1.:0.;sai(noAr(nublado(c),w));}`
 const ARVORE = k => `uniform sampler2D t;varying vec2 u;varying vec3 w,ld,fr;varying vec2 to;
  void main(){vec4 a=texture2D(t,u);if(a.a<.5)discard;vec2 k=a.rg*2.-1.;vec3 m=normalize(ld*k.x+vec3(0.,1.,0.)*k.y+fr*sqrt(max(.05,1.-dot(k,k))));float D=longeDe(w),perto=1.-smoothstep(45.,140.,D);
- float folha=rd(u*vec2(150.,60.)*${/moita|samambaia/.test(k) ? '.8' : k === 'sequoia' ? '2.4' : '1.3'})-.5;float v=(dot(m,sol)*.62+.46)*mix(.35,1.,to.y)+folha*.26*perto+(to.x-.5)*.10;v=mix(v,.38+k.y*.22+folha*.2*perto,chuva);
- vec3 c=tres(${k}0,${k}1,${k}2,v);if(a.b<.12)c=${k === 'sequoia' ? 'tres(casca0,casca1,casca2,dot(m,sol)*.62*to.y+.30+(rd(vec2(u.x*170.,u.y*9.))-.5)*.62)' : 'mix(tronco0,tronco1,dg(.5,dot(m,sol)*.6+.5*to.y))'};
+ float folha=rd(u*vec2(150.,60.)*${RASTEIRA.test(k) ? '.8' : k === 'sequoia' ? '2.4' : '1.3'})-.5;float v=(dot(m,sol)*.62+.46)*mix(.35,1.,to.y)+folha*.26*perto+(to.x-.5)*.10;v=mix(v,.38+k.y*.22+folha*.2*perto,chuva);
+ vec3 c=tres(${k}0,${k}1,${k}2,v);${k === 'hortensia' ? 'if(a.b>.6)c=tres(flor0,flor1,flor2,v);' : ''}if(a.b<.12)c=${k === 'sequoia' ? 'tres(casca0,casca1,casca2,dot(m,sol)*.62*to.y+.30+(rd(vec2(u.x*170.,u.y*9.))-.5)*.62)' : 'mix(tronco0,tronco1,dg(.5,dot(m,sol)*.6+.5*to.y))'};
  if(noite>.004){float b=luaNaCopa(m,w,mix(.25,1.,to.y))*(1.-.92*chuva)+folha*.35*perto;luar_=mix(c,vec3(dot(c,vec3(.33))),.55)*vec3(.36,.54,.98)*(.11*ms(.22,b)+.19*ms(.52,b)+.28*ms(.95,b));}
  mato_=1.;lataN=m;sai(noAr(nublado(c),w));}`
 const VARVORE = k => { const { l, a } = MOLDE[k]; return `attribute vec2 tom;varying vec2 u,to;varying vec3 w,ld,fr;
@@ -135,14 +138,14 @@ const VARVORE = k => { const { l, a } = MOLDE[k]; return `attribute vec2 tom;var
 // fumaca do colorido e do pixel: um rastro claro, macio e baixo, rente ao pneu. Sem borda (com borda virava bolha) e some antes de chegar perto da camera, para nunca tapar o carro
 const VFUMO = `attribute vec4 onde;attribute vec3 jeito;varying vec2 q;varying vec3 j,w;varying float k;void main(){q=position.xy;j=jeito;w=onde.xyz;k=smoothstep(.02,.34,jeito.x)*smoothstep(2.2,4.6,length(onde.xyz-cameraPosition));float s=min(.20+onde.w*.55,.95);vec4 v=viewMatrix*vec4(onde.xyz+vec3(0.,s*.22,0.),1.);v.xy+=position.xy*vec2(s*1.15,s*.72);gl_Position=k>.01?projectionMatrix*v:vec4(2.,2.,2.,1.);}`
 const FUMO = `varying vec2 q;varying vec3 j,w;varying float k;void main(){float r=length(q);if(r>1.)discard;float n=rd(q*2.1+j.z*9.)-.5,a=k*.78*(1.-smoothstep(.20,1.,r+n*.35));vec3 c=mix(mix(fumo0,fumo1,.75),mix(poca,vec3(1.),.45),step(.5,j.y));o0=vec4(anoitece(nublado(c),w),a*mix(1.,.7,j.y));}`
-const SOMBRA = `varying vec2 u;uniform sampler2D t;uniform vec2 solPlano;uniform float sombra;void main(){vec2 b=smoothstep(0.,.08,u)*smoothstep(0.,.08,1.-u);float a=1.-pow(texture2D(t,u).r,1.6),s=0.;for(int i=1;i<5;i++)s+=1.-smoothstep(.10,.45,texture2D(t,u+solPlano*float(i)*.25).r);
- float k=max(a*.96,s*.25*.62*sombra)*b.x*b.y;float e=smoothstep(.34,.42,k)*.62;
+const SOMBRA = `varying vec2 u;uniform sampler2D t;uniform vec2 solPlano;uniform float sombra;void main(){vec2 k_=abs(u*2.-1.);k_*=k_;float b=1.-smoothstep(.46,.96,sqrt(k_.x*k_.x+k_.y*k_.y));float a=1.-pow(texture2D(t,u).r,1.6),s=0.;for(int i=1;i<5;i++)s+=1.-smoothstep(.10,.45,texture2D(t,u+solPlano*float(i)*.25).r);
+ float k=max(a*.96,s*.25*.62*sombra)*b;float e=smoothstep(.34,.42,k)*.62;
  o0=vec4(mix(asfalto0*.45,tinta,.55)*mix(1.,.16,noite),e);}`
 const CARRO = `
 #ifdef FOTO
 uniform sampler2D foto;varying vec2 uf;
 #endif
-uniform vec3 tint;uniform float acesa,claro,opaco;uniform vec4 clarao,fogo;uniform vec3 fogoCor;varying vec3 w,n,ob;varying float ao;
+uniform vec3 tint;uniform float acesa,claro,opaco;uniform vec4 clarao,fogo,luzPlaca;uniform vec3 fogoCor;varying vec3 w,n,ob;varying float ao;
 #ifdef LENTE
 varying vec4 lz;uniform vec3 pf;
 #endif
@@ -226,7 +229,7 @@ if(clarao.w>0.)c=mix(c,vec3(1.,.99,.93),.55*clarao.w*step(.62,dot(normalize(n),c
 #ifdef VIDRADO
  o0=vec4(anoitece(c,w),opaco);
 #else
- vec3 k=mix(c,nublado(c),.5);lata_=1.;lataN=m;if(noite>.004)luar_=(k*.6+.22)*vec3(.40,.56,.92)*ms(.30,luaNaLata(m,V))*.62*vao*lua*(1.-.92*chuva);vec3 z=mix(noAr(k,w),k,noite*smoothstep(.04,.35,brilha));if(fogo.w>.01){vec3 dF=fogo.xyz-w;float lF=length(dF);z+=(k*.55+.07)*fogoCor*fogo.w*(.25+.75*max(dot(m,dF/max(lF,.01)),0.))/(1.+16.*lF*lF);}sai(z);
+ vec3 k=mix(c,nublado(c),.5);lata_=1.;lataN=m;if(noite>.004)luar_=(k*.6+.22)*vec3(.40,.56,.92)*ms(.30,luaNaLata(m,V))*.62*vao*lua*(1.-.92*chuva);vec3 z=mix(noAr(k,w),k,noite*smoothstep(.04,.35,brilha));if(fogo.w>.01){vec3 dF=fogo.xyz-w;float lF=length(dF);z+=(k*.55+.07)*fogoCor*fogo.w*(.25+.75*max(dot(m,dF/max(lF,.01)),0.))/(1.+16.*lF*lF);}if(luzPlaca.w>.01){vec3 dP=luzPlaca.xyz-w;float qP=dot(dP,dP);if(qP<1.5)z+=(k*.80+.05)*vec3(1.,.86,.62)*luzPlaca.w*max(dot(m,dP*inversesqrt(qP)),0.)*mix(.25,1.,smoothstep(-.10,.04,dP.y))/(1.+16.*qP);}sai(z);
 #endif
  }`
 const TRANSP = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }
@@ -252,7 +255,7 @@ export function pintor(J) {
     T.fumo = fumo(); T.gotas = M(J.gotas.material.vertexShader.replace('uniform float desce,chuva;', 'uniform float desce,chuva;').replace('(.0030+L*.00085)', `(.0060+L*.0021)`), `varying vec2 q;varying float a;void main(){o0=vec4(corChuva*(1.-.55*noite),step(.03,a)*.60*(1.-step(.92,abs(q.y))));}`, { ...TRANSP, ...lado }, { camVel: J.gotas.material.uniforms.camVel, desce: J.gotas.material.uniforms.desce })
     T.voo = M(VOO_VERT, `varying vec2 q;varying float a;void main(){o0=vec4(linha,a*.46*(1.-smoothstep(.55,1.,abs(q.x)))*(1.-q.y*q.y));}`, { ...TRANSP, ...lado }, { ...VOO, camVel: J.gotas.material.uniforms.camVel })
     const LUZ_V = COMUM.replace('layout(location=0) out vec4 o0;', '').split('\n').filter(l => !/fwidth|gl_FragCoord|o0=/.test(l)).join('\n') // as mesmas funcoes de luz, para usar no vertice
-    T.jato = M(jatoVert(LUZ_V, 'vec3 c_=nublado(mix(vec3(1.),mix(poca,vec3(1.),.35),smoothstep(.05,.6,t)));vec3 z_=anoitece(c_,p);cor=mix(z_,max(z_,vec3(.21,.33,.47)*mix(.62,1.,luaB)),noite);'), `varying vec2 q;varying vec3 j,cor;varying float rente;void main(){float r=length(q);if(r>1.)discard;float n=rd(vec2(q.x*1.5,q.y*3.6)+j.z*9.)-.5,a=smoothstep(.0,.22,rente)*min(j.x*1.05,.62)*mix(.80,.62,noite)*(1.-smoothstep(.42,.86,r+n*.55));o0=vec4(cor,a);}`, TRANSP, JORRO)
+    T.jato = M(jatoVert(LUZ_V, 'vec3 c_=nublado(mix(vec3(1.),mix(poca,vec3(1.),.35),smoothstep(.05,.6,t)));vec3 z_=anoitece(c_,p);cor=mix(z_,max(z_,vec3(.21,.33,.47)*mix(.62,1.,luaB)),noite);'), `varying vec2 q;varying vec3 j,cor;varying float rente;void main(){float r=length(q);if(r>1.)discard;float n=rd(vec2(q.x*1.5,q.y*3.6)+j.z*9.)-.5,a=smoothstep(.0,mix(.05,.22,smoothstep(.04,.40,j.y)),rente)*min(j.x*1.05,.62)*mix(.80,.62,noite)*(1.-smoothstep(.42,.86,r+n*.55));o0=vec4(cor,a);}`, TRANSP, JORRO)
     T.veu = M(VEU_VERT, `uniform float veu;varying vec2 p;void main(){${VEU_CONTA}o0=vec4(mix(nublado(mix(poca,vec3(1.),.6)),vec3(.17,.23,.34)*mix(.8,1.,luaB)+vec3(.16,.15,.11)*smoothstep(.8,0.,r),noite),a);}`, { ...TRANSP, depthTest: false }, VEU)
     T.trilha = M(TRILHA_VERT, `varying vec3 f,w;void main(){${TRILHA_CONTA}o0=vec4(apaga*vec3(.985,.995,1.01),1.);}`, { ...TRANSP, ...lado, ...TRILHA_MIST, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     T.folhas = M(FOLHA_VERT, `varying vec2 q;varying float tom,l;void main(){if(abs(q.x)>1.-q.y*q.y)discard;vec3 c=mix(folha0,folha1,step(.5,tom))*l;c=mix(c*.74,c,step(0.,q.x));o0=vec4(enluara(nublado(c)),1.);}`, { ...lado })
@@ -261,7 +264,7 @@ export function pintor(J) {
   }
   const sombraDoCarro = cu => M('varying vec2 u;void main(){u=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', SOMBRA, { ...TRANSP, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, { t: cu.t, solPlano: cu.sol, sombra: cu.sombra })
   const nomes = new Map(), daPeca = new Map()
-  function tintaDoCarro(T, orig, claro) { if (T.carro.has(orig)) return T.carro.get(orig); const n = nomes.get(orig) || 'preto', lente = orig.userData.lente, tipo = lente ? 3 : PECA(n); if (!daPeca.has(orig)) { daPeca.set(orig, { tint: { value: new THREE.Color() }, acesa: { value: 0 }, opaco: { value: 1 }, claro, ...(orig.userData.clarao && { clarao: orig.userData.clarao, fogo: orig.userData.fogo, fogoCor: orig.userData.fogoCor }), ...(orig.userData.pf && { pf: orig.userData.pf }), ...(orig.map && { foto: { value: orig.map } }) }); vivos.push([orig, daPeca.get(orig)]) } const u = daPeca.get(orig)
+  function tintaDoCarro(T, orig, claro) { if (T.carro.has(orig)) return T.carro.get(orig); const n = nomes.get(orig) || 'preto', lente = orig.userData.lente, tipo = lente ? 3 : PECA(n); if (!daPeca.has(orig)) { daPeca.set(orig, { tint: { value: new THREE.Color() }, acesa: { value: 0 }, opaco: { value: 1 }, claro, ...(orig.userData.clarao && { clarao: orig.userData.clarao, fogo: orig.userData.fogo, fogoCor: orig.userData.fogoCor, luzPlaca: orig.userData.luzPlaca }), ...(orig.userData.pf && { pf: orig.userData.pf }), ...(orig.map && { foto: { value: orig.map } }) }); vivos.push([orig, daPeca.get(orig)]) } const u = daPeca.get(orig)
     const m = M(VCARRO(n, lente), CARRO, { ...lado, ...(orig.transparent ? TRANSP : {}) }, u, { TIPO: tipo, ...(lente && { LENTE: lente }), ...(orig.map ? { FOTO: 1 } : {}), ...(/placa/.test(n) ? { PLACA: 1 } : {}), ...(orig.transparent ? { VIDRADO: 1 } : {}) }); T.carro.set(orig, m); return m }
   // a lista do que tem na cena, com o material de antes para poder voltar
   let L = []; const ve = (o, qual, real) => L.push({ o, m: o.material, g: o.geometry, qual, real }); let reais = null // real: no visual 3D, a tinta das pecas que nascem sem cor
@@ -277,12 +280,12 @@ export function pintor(J) {
   // a oficina trocou pecas de um carro que ja estava na cena
   function renova(K) { const C = carros.find(c => c.posto === K.posto); if (!C) return; C.pecas = C.pecas.filter(([o]) => !o.userData.oficina); K.posto.traverse(o => { if (o.isMesh && o.userData.oficina) C.pecas.push([o, o.userData.tinta]) }); veste(C) }
   const A = { registra, renova, mundo, esquece(w) { for (const p of doMundo.get(w) || []) p.cartao?.dispose(); doMundo.delete(w) }, get estilo() { return e },
-    pixel(v) { if (v === bits) return; bits = v; if (v) filtro ||= filtroPixel(R); else filtro?.solta(); A.tamanho(W, H, pr) }, get pixel_() { return bits },
+    pixel(v) { if (v === bits) return; bits = v; if (v) filtro ||= filtroPixel(R); else filtro?.solta(); A.tamanho(W, H, pr) }, get pixel_() { return bits }, prepara() { if (bits) filtro.prepara(e === 3) },
     tamanho(w, h, p) { W = w; H = h; pr = p; if (bits) return filtro.tamanho(w, h, cam); R.setPixelRatio(p); R.setSize(w, h, false); cam.aspect = w / h },
     troca(novo) { e = novo; const T = e < 3 ? feito ||= faz() : null; if (!T) reais ||= J.reais(); for (const p of L) { p.o.material = T ? p.qual(T) : p.real ? p.real(reais) : p.m; if (p.o.isInstancedMesh && p.o.userData.tinta !== 'obra') p.o.geometry = T ? p.cartao ||= cartao({ geometry: p.g }) : p.g } for (const C of carros) veste(C); A.tamanho(W, H, pr) },
     desenha(dt) { relogio += dt; if (relogio > .14 && !J.calmo.matches) { relogio = 0; passo = (passo + 1) % 7; U.pulso.value = passo }
       if (e < 3) for (const [m, u] of vivos) { u.tint.value.copy(m.color).convertLinearToSRGB(); u.acesa.value = m.emissiveIntensity * .45; u.opaco.value = m.opacity; if (u.foto) u.foto.value = m.map }
       J.nuvem.m.material = e === 3 && !bits ? fumoReal : fumo() // no colorido e no pixel, a fumaca pequena: a grande tapava os carros
-      if (bits) filtro.modo(e === 3, CLIMA.noite.value), filtro.desenha(cena, cam, carros.map(C => C.posto)); else R.render(cena, cam) } }
+      if (bits) filtro.modo(e === 3, CLIMA.noite.value, J.clima?.look, CLIMA.tarde.value), filtro.desenha(cena, cam, carros.map(C => C.posto)); else R.render(cena, cam) } }
   return A
 }

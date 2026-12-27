@@ -75,6 +75,11 @@ const GARAGEM = {
     corte: 7250, marchas: [3.72, 2.40, 1.77, 1.26, 1, .84] /* a sexta nao e de fabrica: com cinco ela para em 258 km/h */, final: 3.25, torque: [[0, 100], [1000, 150], [2500, 200], [4600, 230], [6000, 228], [6750, 224], [7250, 195], [7400, 0]],
     cores: [['Vermelho', '#a3121a', .2], ['Branco', '#eef0f2', .15], ['Preto', '#101114', .4], ['Prata', '#b9bdc3', .7], ['Azul', '#1d3f8f', .3]], autor: ['Martin Trafas', CC4] },
   // a sexta e a quinta nao existem: e o automatico de quatro marchas de fabrica
+  // N Vision 74: replica sem autor conhecido
+  nvision: { nome: 'N Vision 74', curto: 'N Vision', tipo: 'prototipo', cv: 680, kg: 2472, cem: '3,9', tracao: 'Traseira', largo: 1.995, voz: 0, grave: 2, longe: .4, vidros: true, pixels: true, semNeblina: true, farol: [2.24, .604, .607], lampejo: [2.30, .604, .50],
+    cores: [['Prata', '#b9bcc0', .75], ['Branco', '#eef0f2', .15], ['Azul', '#5f9fd0', .25], ['Laranja', '#e2470a', .3], ['Preto', '#101114', .55]], 
+    fisica: { eletrico: true, pendulo: .55, carga: .8, massa: 2472, giro: 4300, frente: 1.48, tras: 1.425, bitola: .837, altura: .46, raio: .382, roda: 2.1, adere: [1.22, .80], reparte: 1, liga: 0, largo: [1.22, .125, .97], abre: .0018, folga: .9, corte: 9000, ar: [.62, .42, .52], marchas: [1, 1, 1, 1, 1, 1], final: 4.9, freio: 2.0, troca: 0, turbo: 30, solta: .16, largada: [1, 1], asa: false, quina: [2.5, 1.0], corrida: 1,
+      torque: [[0, 1780], [2700, 1780], [3000, 1650], [3600, 1370], [4500, 1095], [6000, 822], [7500, 657], [9000, 548], [9150, 0]] } },
 }
 
 // ---- daqui para baixo e conta: nada para editar ----
