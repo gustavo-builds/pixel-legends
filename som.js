@@ -3,7 +3,7 @@ import { lim, mix, suave } from './estrada.js'
 const NIVEIS = [900, 1300, 1850, 2600, 3300, 4000, 4800, 5600, 6400, 7100], LONGE = [1300, 2600, 4000, 5600], // dos parceiros bastam quatro gravacoes
   { abs, max, min, log } = Math
 export function fazSom() {
-  let ctx = null, mestre, pronto = false, mudo = false, quieto = false, S = {}, M = [], bateu = 0, quem = null, pousos = 0, toques = 0, encolhe = 0, chia = 0, B4 = [], cantado = null; const vozes = []; try { mudo = localStorage.getItem('serra-mudo') === '1' } catch { }
+  let ctx = null, mestre, pronto = false, mudo = false, quieto = false, S = {}, M = [], bateu = 0, quem = null, pousos = 0, toques = 0, encolhe = 0, chia = 0, trocava = false, estoura = 0, B4 = [], cantado = null; const vozes = []; try { mudo = localStorage.getItem('serra-mudo') === '1' } catch { }
   const pega = async n => { const r = await fetch('sons/' + n); if (!r.ok) throw Error(n + ' ' + r.status); const b = await r.arrayBuffer(); return new Promise((ok, ruim) => ctx.decodeAudioData(b, ok, ruim)) }
   const ganho = (v, para) => { const g = ctx.createGain(); g.gain.value = v; g.connect(para); return g }, filtro = (tipo, f, para, q = .5) => { const b = ctx.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; b.connect(para); return b }
   // o MP3 ganha um silencio nas pontas: tira e costura o fim no comeco
@@ -33,10 +33,12 @@ export function fazSom() {
     toca(c, u, { chuva, dentro, longe, voz = 1, grave = 4, outros = [], corre = 1, tunel = 0, peso = .5 }, dt) { if (!pronto || ctx.state !== 'running') return; turma(outros)
       const t = ctx.currentTime, poe = (p, v, em = .04) => p.setTargetAtTime(v, t, em), v = abs(c.v), rpm = lim(c.rpm, 750, 9200), nota = rpm * (voz || 1) * corre, carga = c.re ? u.freio : c.troca > 0 || c.corte > 0 ? .1 : max(u.gas * (.6 + .4 * c.turbo), 0), perto = 1 / (1 + max(0, longe - 5) / 9)
       // dentro do tunel o proprio ronco volta das paredes, mais grave (S.eco)
+      // troca de marcha: o motor cala de uma vez e volta com um soco, que passa em dois decimos (so volume: a gravacao e a mesma)
+      const troca = c.troca > 0 && !c.re; if (trocava && !troca && u.gas > .5) estoura = 1; trocava = troca; estoura = max(0, estoura - dt * 5)
       // motor: as duas gravacoes vizinhas, na velocidade certa. Todas giram juntas, sempre no mesmo ponto do ciclo
       let j = 0; while (j < NIVEIS.length - 2 && nota > NIVEIS[j + 1]) j++; const x = lim(log(nota / NIVEIS[j]) / log(NIVEIS[j + 1] / NIVEIS[j]), 0, 1)
       M.forEach((m, i) => { m.s.playbackRate.setTargetAtTime(nota / m.r, t, .018); poe(m.g.gain, i === j ? 1 - x : i === j + 1 ? x : 0, .03) })
-      poe(S.corpo.gain, grave + 5 * tunel, .1); poe(S.eco.gain, .85 * tunel, .08); poe(S.motor.gain, voz && (.40 + .62 * carga + .16 * suave(1500, 6500, rpm)) * perto * (dentro ? .8 : 1) * (1 - .55 * encolhe), encolhe > .6 ? .012 : .05); encolhe = max(0, encolhe - dt * 4); poe(S.abafa.frequency, mix(1100, dentro ? 3400 : 9000, carga * .72 + .28 * suave(1500, 6500, rpm)), .05)
+      poe(S.corpo.gain, grave + 5 * tunel, .1); poe(S.eco.gain, .85 * tunel, .08); poe(S.motor.gain, voz && (.40 + .62 * carga + .16 * suave(1500, 6500, rpm)) * perto * (dentro ? .8 : 1) * (1 - .55 * encolhe) * (troca ? .5 : 1 + .24 * estoura), encolhe > .6 || troca || estoura > .8 ? .014 : .05); encolhe = max(0, encolhe - dt * 4); poe(S.abafa.frequency, mix(1100, dentro ? 3400 : 9000, carga * .72 + .28 * suave(1500, 6500, rpm)), .05)
       // sem som de vento (pedido dele). O pneu rolando no asfalto seco fica baixo e grave, para nao soprar; na terra e na agua ele aparece
       const terra = c.piso.filter(p => p.tipo !== 'asfalto').length / 4, agua = c.molhado * (1 + 1.5 * max(...c.piso.map(p => p.poca))); poe(S.rolagem.g.gain, (c.voa ? .1 : 1) * min(1.4, min(1, v / 40) * .16 + (v / 40) ** 1.2 * (1.5 * terra + .55 * agua)) * perto, .06); poe(S.rolagem.f.frequency, 260 + min(v, 40) * 6 + agua * 4600 + terra * 700, .1); poe(S.rolagem.s.playbackRate, .8 + v / 80 - .2 * terra, .1)
       // pneu: canta quando chega no limite; se escorrega muito (drift, pneu queimando), entra a borracha rasgando

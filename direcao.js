@@ -20,7 +20,7 @@ export function novoCarro(e, i = 8, q = 2) {
   return poe(e, c, i, q, 0)
 }
 export function poe(e, c, i, q = 2, v = 0) { // coloca o carro num ponto da pista, ja na velocidade pedida
-  i = ((Math.round(i) % e.N) + e.N) % e.N; Object.assign(c, { v, vy: 0, bico: 0, bicov: 0, torto: 0, tonto: 0, grave: 0, alivio: 0, afogado: 0, folego: ALIVIO.dura, mantem: false, tirou: 0, cresce: 1, sabao: 0, deve: 0, custo: 0, r: v * e.k[i], h: atan2(e.tz[i], e.tx[i]), d: 0, ax: 0, ay: 0, rola: 0, rolav: 0, merg: 0, mergv: 0, tc: 1, freiando: false, rapido: v > 20, asa: v > 20 ? 12 : 0, estado: 'recolhida', batida: 0, raspa: 0, preso: 0, rumo_: 0, toca: 0, apertado: false, solta: 0, passa_: 0, kf: 0, idade: 9, pega: 1, ay0: 0, ayr: 0, b0: 0, v0: 0, semPe: 0, durou: 0, curvou: 0, sai: 0, borda: 0, agil: 0, turbo: 0, troca: 0, espera: 0, re: false, agindo: '', deriva: false, vivo: 0, larga: 0, lado: 0, angulo: 0, alvo: 0, db: 0, forte: 1, dura: 0, embalo: 0, pe: 0, vira: 0, voa: false, alto: 0, vz: null, noAr: 0, pouso: 0, pousos: c.pousos || 0, voou: 0, proa: 0, antes: 0, resto: 0, vq: 0, toques: c.toques || 0, rpm: LENTA, x: e.x[i] - e.tz[i] * q, z: e.z[i] + e.tx[i] * q })
+  i = ((Math.round(i) % e.N) + e.N) % e.N; Object.assign(c, { v, vy: 0, bico: 0, bicov: 0, torto: 0, tonto: 0, grave: 0, alivio: 0, afogado: 0, folego: ALIVIO.dura, mantem: false, tirou: 0, cresce: 1, sabao: 0, deve: 0, custo: 0, r: v * e.k[i], h: atan2(e.tz[i], e.tx[i]), d: 0, ax: 0, ay: 0, rola: 0, rolav: 0, merg: 0, mergv: 0, tc: 1, freiando: false, rapido: v > 20, asa: v > 20 ? 12 : 0, estado: 'recolhida', batida: 0, raspa: 0, preso: 0, rumo_: 0, toca: 0, apertado: false, solta: 0, engates: 0, chute: 9, chuta: 0, passa_: 0, kf: 0, idade: 9, pega: 1, ay0: 0, ayr: 0, b0: 0, v0: 0, semPe: 0, durou: 0, curvou: 0, sai: 0, borda: 0, agil: 0, turbo: 0, troca: 0, espera: 0, re: false, agindo: '', deriva: false, vivo: 0, larga: 0, lado: 0, angulo: 0, alvo: 0, db: 0, forte: 1, dura: 0, embalo: 0, pe: 0, vira: 0, voa: false, alto: 0, vz: null, noAr: 0, pouso: 0, pousos: c.pousos || 0, voou: 0, proa: 0, antes: 0, resto: 0, vq: 0, toques: c.toques || 0, rpm: LENTA, x: e.x[i] - e.tz[i] * q, z: e.z[i] + e.tx[i] * q })
   c.om.fill(v / R); c.marcha = 0; while (!F0.eletrico && c.marcha < MARCHAS.length - 1 && v / R * MARCHAS[c.marcha] * FINAL * 9.549 > 4200) c.marcha++; c.p = naPista(e, c.x, c.z, i); return c
 }
 
@@ -113,11 +113,17 @@ function forcasDoDrift(c, mu, acel, para, mao, gx, gy, limpo) {
   return [segue * cb + curva * sb, curva * cb - segue * sb, lim(c.rumo_ ? mola : mix(mola, solto, c.larga), -14, 14)]
 }
 
+// O TRANCO DA TROCA, so para voce no volante e na rodovia (c.eu_): enquanto a embreagem esta aberta o carro segura; quando a marcha engata, a rotacao que sobrou vai de uma vez para as rodas e ele chuta.
+// O que perde na segurada volta inteiro no chute: a arrancada leva o mesmo tempo (medidas/arrancada.mjs). segura em m/s2, dura = segundos do chute
+export const TRANCO = { segura: 3.4, dura: .20, forte: 6 }
+const tranco = c => { const T = F0.troca, t = c.chute; if (!(t < T + TRANCO.dura)) return 0; const S = TRANCO.segura * c.chuta; return t < T ? -S : S * T * Math.PI / (2 * TRANCO.dura) * sin(Math.PI * (t - T) / TRANCO.dura) }
+
 function cambio(c, gas, freio, dt) {
+  c.chute += dt
   if (F0.eletrico) { const r = abs(c.om[0] + c.om[1]) / 2 * FINAL * 9.549, C = CORTE * (1 + .18 * (c.nitro || 0)); c.marcha = 0; c.troca = 0; c.corte = r > C ? .06 : max(0, (c.corte || 0) - dt); c.rpm += (min(r, C + 150) - c.rpm) * (1 - exp(-dt * 45)); return } // sem cambio nem marcha lenta: o giro segue a roda
   const roda = c.queima ? (c.om[0] + c.om[1]) / 2 : .4 * (c.om[2] + c.om[3]) / 2 + .6 * (c.om[0] + c.om[1]) / 2, em = m => abs(roda) * MARCHAS[m] * FINAL * 9.549, r = em(c.marcha); c.troca = max(0, c.troca - dt); c.espera -= dt; c.corte = r > CORTE ? .06 : max(0, (c.corte || 0) - dt) // no limite de giro a injecao corta e volta: e o pipoco
   if (c.queima) c.marcha = 0; else if (c.espera < 0 && !c.re) { const patina = c.ks[0] > .25 || c.ks[1] > .25, segue = c.deriva && c.v > 6, sobe = mix(2400, 6500 * GI, gas ** 1.4), desce = max(mix(1250, 3300 * GI, gas), freio > .3 ? 2700 * GI : 0)
-    if (r > (segue ? 6700 * GI : sobe) && c.marcha < MARCHAS.length - 1 && !(patina && r < 6600 * GI) && freio < .1) { c.marcha++; c.troca = F0.troca; c.espera = .45 } else if (c.marcha > 0 && r < (segue ? 3400 * GI : desce) && em(c.marcha - 1) < 6000 * GI) { c.marcha--; c.troca = .09; c.espera = freio > .3 ? .28 : .4; c.trocou = -1 } }
+    if (r > (segue ? 6700 * GI : sobe) && c.marcha < MARCHAS.length - 1 && !(patina && r < 6600 * GI) && freio < .1) { c.marcha++; c.troca = F0.troca; c.espera = .45; if (gas > .6) { c.engates++; if (c.eu_ && c.limpo_ && !c.deriva) { c.chute = 0; c.chuta = lim(c.ax / TRANCO.forte, .4, 1.15) } } } else if (c.marcha > 0 && r < (segue ? 3400 * GI : desce) && em(c.marcha - 1) < 6000 * GI) { c.marcha--; c.troca = .09; c.espera = freio > .3 ? .28 : .4; c.trocou = -1 } }
   const alvo = max(em(c.marcha), LENTA + (c.queima ? gas * 3300 : c.marcha === 0 || c.re ? (c.re ? freio : gas) * F0.largada[0] * (1 - suave(0, F0.largada[1], abs(c.v))) : 0)); c.rpm += (min(alvo, CORTE + 150) - c.rpm) * (1 - exp(-dt * (c.troca > 0 ? 24 : 45)))
 }
 
@@ -174,7 +180,7 @@ export function anda(e, c, { gas = 0, freio = 0, volante = 0, mao = 0 }, dt) {
   const gt = -G * p0.rampa, gq = G * p0.inc, gx = gt * ca + gq * sa, gy = -gt * sa + gq * ca, vale = (e.rampa[(i0 + 4) % N] - e.rampa[(i0 - 4 + N) % N]) / (8 * e.passo), peso = lim(G + c.v * c.v * (vale + p0.k * p0.inc * sign(ca) * sign(ca)), 3, 18)
   for (let w = 0; w < 4; w++) pisoDe(e, c.piso[w], p0.i + (RX[w] * ca - RY[w] * sa) / e.passo, p0.q + RX[w] * sa + RY[w] * ca, c.molhado, c.v)
   if (c.cola) for (const ps of c.piso) ps.mu *= c.cola // so os parceiros: um pouco mais de aderencia para acompanhar voce. O seu carro nunca tem isso
-  const nitro = c.nitro || 0, limpo = e.grip || 0; if (limpo) for (const ps of c.piso) ps.mu *= limpo
+  const nitro = c.nitro || 0, limpo = c.limpo_ = e.grip || 0; if (limpo) for (const ps of c.piso) ps.mu *= limpo
   // FREAR VIRANDO aponta o carro para dentro (so voce no volante): o freio da frente alivia e o pneu segura mais, na medida do volante e do pedal
   if (c.hp || c.agil) { const quer = c.hp && c.guia == null && !c.re && !c.deriva ? suave(.10, .42, abs(volante)) * suave(.1, .5, freio) * suave(7, 16, c.v) : 0; c.agil += (quer - c.agil) * (1 - exp(-dt * 16)); if (c.agil < .003) c.agil = 0; if (c.agil) for (const ps of c.piso) ps.mu *= 1 + HP.freia * (1 - .5 * c.molhado) * c.agil; c.sai = freio > .3 || c.raspa > .4 || c.voa ? 0 : max(0, c.sai - dt) }
   const mu = (c.piso[2].mu + c.piso[3].mu + c.piso[0].mu + c.piso[1].mu) / 4
@@ -227,7 +233,7 @@ export function anda(e, c, { gas = 0, freio = 0, volante = 0, mao = 0 }, dt) {
     if (firme > 0 && nosPneus > 0 && !puxa) mz += nosPneus * IZ * 11 * firme * (.96 * mu * G / va * (1 + ALIVIO.bico * morde) * lim(c.d / curso, -1, 1) - c.r) // rodovia: em alta velocidade o carro gira na medida do volante, sem passar do ponto e sem ficar balancando
     if (!queima && !c.deriva) { // tracao: segura a patinada aos poucos, sem cortar e soltar. Volante virado = deixa patinar mais
       const deixa = mix(F0.solta, .30, suave(.3, .8, abs(volante)) * suave(6, 9, v)) * (1 - .3 * c.molhado) + .5 * abusa * (.5 + .5 * suave(.15, .5, abs(volante))), quer = lim(1 - (patina - deixa) * 6, .12, 1); c.tc += (quer - c.tc) * (1 - exp(-h * 14)); if (patina > deixa + .1) c.agindo ||= 'tc' } else c.tc = min(1, c.tc + h * 3.5)
-    const ax = fx / MA, ay = fy / MA; c.ayr = ay; c.ax += (ax - c.ax) * (1 - exp(-h * 22)); c.ay += (ay - c.ay) * (1 - exp(-h * 22))
+    if (c.chute < 1 && !c.deriva) fx += MA * tranco(c); const ax = fx / MA, ay = fy / MA; c.ayr = ay; c.ax += (ax - c.ax) * (1 - exp(-h * 22)); c.ay += (ay - c.ay) * (1 - exp(-h * 22))
     // carroceria na suspensao: balanca e assenta, nao pula para o lugar
     c.rolav += h * (150 * (c.ay - c.rola) - 12.5 * c.rolav); c.rola += h * c.rolav; c.mergv += h * (130 * (c.ax - c.merg) - 12 * c.mergv); c.merg += h * c.mergv
     const nv = v + h * (ax + gx + c.r * c.vy), nvy = c.vy + h * (ay + gy - c.r * v); c.r += h * mz / IZ; c.v = nv; c.vy = nvy
