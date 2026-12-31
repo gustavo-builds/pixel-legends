@@ -1,19 +1,18 @@
-// NITRO, igual para todos na rodovia (na serra so voce tem): voce e os rivais tem o mesmo tanque, a mesma forca e a mesma regra. Aqui e so conta, sem 3D.
 // Aceso, o motor ganha 35% e o ar segura 18% menos (direcao.js). O tanque de 100 dura uns 3,5 s e enche sozinho, devagar (com voce no volante, no dobro da velocidade); quem arrisca enche mais depressa.
-export const NITRO = { largada: 100, minimo: 5, bote: 10, gasta: 28, parado: 3.5, dirigindo: 7, delado: 14, vacuo: 10, alta: 4, raspao: 8, salto: 15, atras: 6 } // tudo em % do tanque: por segundo, menos o raspao e o salto, que valem de uma vez
+export const NITRO = { largada: 100, minimo: 5, bote: 10, gasta: 28, parado: 3.5, dirigindo: 7, delado: 14, vacuo: 10, alta: 4, raspao: 8, fino: 5, colado: 7, contra: 3 /* a mais, se ele vinha de frente */, salto: 15, atras: 6 } // tudo em % do tanque: por segundo, menos o raspao, o fino (em carro comum; colado = a menos de meio metro) e o salto, que valem de uma vez
 // CALOR: 3 s seguidos de nitro fervem a garrafa; ela fecha sozinha e so abre de novo depois de esfriar (1,4 s). Em jatos curtos nunca acontece. Vale para voce e para os rivais
 export const CALOR = { ferve: 3, esfria: 2.2, abre: .35, morno: .5, quente: .78 }
-export const novoNitro = () => ({ calor: 0, ferveu: false, carga: NITRO.largada, usa: false, quer: false, pousos: null, perto: {}, ganhou: 0 })
+export const novoNitro = () => ({ calor: 0, ferveu: false, carga: NITRO.largada, usa: false, quer: false, pousos: null, perto: {}, ganhou: 0, finos: null, finou: 0, brilha: 0 })
 const { max, min, abs, exp, hypot } = Math
-// b = o carro, outros = todos os carros, adiante(a, b) = quantos metros a esta na frente de b
-export function gasta(b, outros, adiante, dt, longe = 0) { // longe = 0 perto da ponta, 1 bem atras: quem corre atras enche mais depressa, e isso vale para voce tambem
+export function gasta(b, outros, adiante, dt, longe = 0, civis = null) { // longe = 0 perto da ponta, 1 bem atras: quem corre atras enche mais depressa, e isso vale para voce tambem
   const n = b.nit ||= novoNitro(), c = b.c, V = hypot(c.v, c.vy), pode = n.quer && b.u.gas > .5 && c.v > 2 && !c.re && !b.chegou; n.usa = pode && !n.ferveu && (n.usa ? n.carga > 0 : n.carga >= (n.bote ? NITRO.bote : NITRO.minimo))
   c.nitro = (c.nitro || 0) + ((n.usa ? 1 : 0) - (c.nitro || 0)) * (1 - exp(-dt * (n.usa ? 9 : 6))); if (c.nitro < .004) c.nitro = 0
   n.calor = min(1, max(0, (n.calor || 0) + dt * (n.usa ? 1 / CALOR.ferve : -1 / CALOR.esfria))); if (n.calor >= 1) { n.ferveu = true; n.usa = false } else if (n.calor < CALOR.abre) n.ferveu = false
   const antes = n.carga; if (n.usa) n.carga = max(0, n.carga - NITRO.gasta * dt); else if (V > 3) n.carga += dt * ((b.livre ? NITRO.dirigindo : NITRO.parado) + (c.deriva ? NITRO.delado : 0) + ((b.vacuo || 0) > .3 ? NITRO.vacuo * b.vacuo : 0) + (V > 62 ? NITRO.alta : 0) + NITRO.atras * longe)
   if (n.pousos !== null && c.pousos > n.pousos && c.voou > .4) n.carga += NITRO.salto; n.pousos = c.pousos || 0 // salto de verdade
-  for (const o of outros) { if (o === b) continue; const d = adiante(o.c, c), v = c.v - o.c.v, lado = abs(o.c.p.q - c.p.q), P = n.perto[o.id] ||= { d: 99, t: 0 }; P.t -= dt; if (P.d > 0 && d <= 0 && d > -6 && v > 3 && lado < 2.9 && P.t <= 0 && (c.toque || 0) < .08) { n.carga += NITRO.raspao; P.t = 3 } P.d = d } // tirou fino ao passar
-  n.carga = min(100, n.carga); n.ganhou = n.carga - antes > 5 ? 1 : max(0, n.ganhou - dt * 1.4) }
+  for (const o of outros) { if (o === b) continue; const d = adiante(o.c, c), v = c.v - o.c.v, lado = !o.c.via?.espelho === !c.via?.espelho ? abs(o.c.p.q - c.p.q) : abs(o.c.p.q + c.p.q), P = n.perto[o.id] ||= { d: 99, t: 0 }; P.t -= dt; if (P.d > 0 && d <= 0 && d > -6 && v > 3 && lado < 2.9 && P.t <= 0 && (c.toque || 0) < .08) { n.carga += NITRO.raspao; P.t = 3 } P.d = d } // tirou fino ao passar
+  if (civis) for (let j = 0; j < civis.length; j++) { const o = civis[j], F = n.finos ||= [], P = F[o.vaga] ||= { d: 99, vez: 0 }; if (P.vez !== o.vez) { P.vez = o.vez; P.d = 99 } const d = adiante(o.c, c), lado = abs(o.c.p.q - c.p.q) - (o.extra || 0) /* van, bau e onibus sao mais largos: vale a distancia ate a lataria */; if (P.d > 0 && P.d < 14 && d <= 0 && lado < 3 && c.v - (o.sent || 1) * o.c.v > 8 && !(o.solto > 0) && (c.toque || 0) < .08 && !c.via) { const g = (lado < 2.45 ? NITRO.colado : NITRO.fino) + (o.sent < 0 ? NITRO.contra : 0); n.carga += g; n.finou = (n.finou || 0) + 1; n.brilha = 1 } P.d = d }
+  n.carga = min(100, n.carga); n.ganhou = n.brilha || n.carga - antes > 5 ? 1 : max(0, n.ganhou - dt * 1.4); n.brilha = 0 }
 // O RIVAL DECIDE. cabe = a pista que vem aguenta mais velocidade. Usa em quatro horas: saida de curva, bote de ultrapassagem, defesa da ponta e reta final; e nao deixa o tanque cheio parado
 export function pensaNitro(b, { cabe, segue, lance, lider, colado, folga, longe, caca, revide, falta, sorte, chance }, dt) {
   const n = b.nit ||= novoNitro(), t = b.humor === 'tudo' ? 25 : 35; n.espera = max(0, (n.espera || 0) - dt); n.dura = max(0, (n.dura || 0) - dt)

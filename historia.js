@@ -1,5 +1,3 @@
-// A HISTORIA DO CLIMA (v82): na corrida o tempo muda. Cada historia e uma lista de passos: [em que parte da corrida, clima, em quantos segundos muda].
-// Quem faz a passagem e o environmentManager.js. Aqui so se diz o que vem e quando. Uma historia por corrida, em rodizio; a primeira e a que ele pediu: sol, fim de tarde com a lua no ceu, chuva
 const SOL = {}, TARDE = { tarde: true }, NOITE = { noite: true }, CHUVA = { chuva: true }, TEMPORAL = { tarde: true, chuva: true }
 export const HISTORIAS = [
   { nome: 'sol, tarde e chuva', passos: [[0, SOL, 0], [.16, TARDE, 24], [.60, TEMPORAL, 11]] },

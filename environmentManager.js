@@ -1,12 +1,11 @@
 // GERENTE DE CLIMA: um lugar so para dia, chuva e noite. Quem joga pede um clima pelo nome, e tudo caminha junto ate la: luz, ar, asfalto, brilho e acabamento da imagem.
 // Uso: const clima = criaAmbiente(CLIMA); clima.setWeather('NIGHT_MOON', 3); e, a cada quadro, clima.update(dt)
 // A luz do jogo nao e a pronta do Three.js (DirectionalLight, SpotLight, FogExp2): ela e calculada nos proprios desenhos (mundo.js, noite.js), a partir de tres canais: noite, chuva e lua.
-// Por isso o gerente nao mistura "do clima A para o clima B": ele leva os tres canais, e a aparencia sai deles. Trocar de ideia no meio do caminho nunca da pulo.
 const { min, max, abs, sign } = Math, mix = (a, b, t) => a + (b - a) * t, lim = (v, a, b) => max(a, min(b, v))
 
 // para onde vai cada canal. lua sem valor = fica como esta (de dia tanto faz)
 export const PRESETS = {
-  DAY_SUN: { noite: 0, chuva: 0, tarde: 0 }, DAY_RAIN: { noite: 0, chuva: 1, tarde: 0 }, DUSK_MOON: { noite: 0, chuva: 0, tarde: 1, lua: 1 }, DUSK_RAIN: { noite: 0, chuva: 1, tarde: 1, lua: 1 } /* fim de tarde (v82) */, NIGHT_MOON: { noite: 1, chuva: 0, lua: 1 }, NIGHT_DARK: { noite: 1, chuva: 0, lua: 0 },
+  DAY_SUN: { noite: 0, chuva: 0, tarde: 0 }, DAY_RAIN: { noite: 0, chuva: 1, tarde: 0 }, DUSK_MOON: { noite: 0, chuva: 0, tarde: 1, lua: 1 }, DUSK_RAIN: { noite: 0, chuva: 1, tarde: 1, lua: 1 } , NIGHT_MOON: { noite: 1, chuva: 0, lua: 1 }, NIGHT_DARK: { noite: 1, chuva: 0, lua: 0 },
   NIGHT_RAIN: { noite: 1, chuva: 1, lua: 1 }, NIGHT_DARK_RAIN: { noite: 1, chuva: 1, lua: 0 } } // no jogo a chuva tambem cai de noite
 
 // a aparencia em cada ponta. exposicao: lataria | contraste, vivo, tinta (soma na sombra), banho (multiplica tudo), brilho [forca, corte]: acabamento do filtro de pixel | borda: fio de luz no contorno do carro (cor, forca)

@@ -1,7 +1,7 @@
 // VIRAR INCLINANDO O CELULAR. O sensor diz para onde aponta a gravidade; aqui isso vira volante.
 // Usa a direcao da gravidade dentro da tela, e nao o angulo cru do sensor (beta/gamma): com o celular em pe na sua frente o angulo cru pula de um lado para o outro.
 const { sin, cos, asin, hypot, min, max, abs, sign, exp, PI } = Math, R = PI / 180
-export const ALCANCE = { baixa: 34, media: 25, alta: 19 }, MORTO = 2 // graus para o volante todo; graus parados no meio, para a mao que treme nao mexer no carro
+export const ALCANCE = { baixa: 34, media: 25, alta: 19 }, MORTO = 2 
 // graus de inclinacao, positivo = para a direita. tela = quanto a tela esta girada (0 em pe, 90 e 270 deitada)
 export function graus(beta, gamma, tela = 0) { const b = beta * R, g = gamma * R, s = tela * R, x = -cos(b) * sin(g), y = sin(b), dir = cos(s) * x - sin(s) * y, cima = sin(s) * x + cos(s) * y; return -asin(max(-1, min(1, dir / max(.6, hypot(dir, cima))))) / R }
 export const volanteDe = (g, alcance) => { const a = abs(g); return a < MORTO ? 0 : sign(g) * min(1, (a - MORTO) / (alcance - MORTO)) ** 1.3 }

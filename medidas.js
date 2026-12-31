@@ -1,14 +1,10 @@
-// MEDIDAS tiradas de cada modelo 3D, em metros, pelo gerador/medidas.mjs. Nao editar a mao: gerar o carro de novo.
 // peso = tamanho do arquivo; eixo = do meio do carro ate o eixo; meia = do meio ate a roda; x = onde o carro acaba e comeca; pneu = [onde a borracha encosta na roda, meia largura], com o raio valendo 1; aro = o borrao da roda girando; capo = onde fica a camera do capo; folga = o ponto que raspa primeiro no asfalto, na frente [x, altura] e atras [x, altura]
 export const MEDIDAS = {
   ae86: { peso: 482732, eixo: 1.2, meia: 0.701, raio: 0.295, x: [-2.158,2.045], pneu: [0.755,0.327], aro: [0.05, 0.216, 0.063], capo: [0.9,1.014], luzF: [1.899,0.633,0.498], luzT: [-2.061,0.71,0.414], folga: [1.28,0.131,-1.883,0.229] },
-  f1lm: { peso: 1291016, eixo: 1.359, meia: 0.755, raio: 0.339, x: [-1.99,2.395], pneu: [0.705,0.483], aro: [0.05, 0.223, 0.17], capo: [1.7,0.782], luzF: [1.828,0.501,0.624], luzT: [-1.843,0.683,0.586], folga: [2.357,0.123,-1.394,0.142] },
   f40: { peso: 1016360, eixo: 1.225, meia: 0.782, raio: 0.325, x: [-2.109,2.287], pneu: [0.735,0.485], aro: [0.05, 0.232, 0.13], capo: [1.3,0.907], luzF: [1.834,0.664,0.674], luzT: [-2.063,0.651,0.546], folga: [2.283,0.14,-1.634,0.153] },
   r34: { peso: 820652, eixo: 1.333, meia: 0.732, raio: 0.324, x: [-2.351,2.258], pneu: [0.805,0.447], aro: [0.05, 0.253, 0.15], capo: [1.1,1.08], luzF: null, luzT: [-2.196,0.829,0.551], folga: [2.203,0.129,-1.419,0.114] },
   rx7: { peso: 1017136, eixo: 1.215, meia: 0.742, raio: 0.314, x: [-2.145,2.142], pneu: [0.66,0.378], aro: [0.05, 0.201, 0.124], capo: [0.9,0.998], luzF: [1.93,0.676,0.557], luzT: [-2.016,0.728,0.533], folga: [1.601,0.138,-2.099,0.232] },
-  supra: { peso: 1018312, eixo: 1.275, meia: 0.739, raio: 0.325, x: [-2.296,2.26], pneu: [0.675,0.477], aro: [0.05, 0.213, 0.1], capo: [0.9,0.989], luzF: [1.943,0.588,0.504], luzT: [-2.118,0.788,0.525], folga: [2.245,0.121,-1.686,0.149] },
   s13: { peso: 673272, eixo: 1.238, meia: 0.72, raio: 0.309, x: [-2.294,2.175], pneu: [0.695,0.327], aro: [0.05, 0.209, 0.107], capo: [0.9,0.986], luzF: [1.912,0.571,0.552], luzT: [-2.131,0.686,0.537], folga: [1.982,0.2,-1.98,0.221] },
   delta: { peso: 1526104, eixo: 1.24, meia: 0.692, raio: 0.297, x: [-1.886,2.048], pneu: [0.725,0.409], aro: [0.05, 0.209, 0.113], capo: [1.1,1.026], luzF: [1.94,0.668,0.455], luzT: [-1.81,0.702,0.67], folga: [1.887,0.218,-1.577,0.117] },
   e30: { peso: 1145888, eixo: 1.282, meia: 0.696, raio: 0.308, x: [-2.271,2.047], pneu: [0.705,0.405], aro: [0.05, 0.211, 0.107], capo: [1.1,1], luzF: [1.864,0.596,0.585], luzT: [-2.171,0.649,0.491], folga: [1.946,0.14,-2.222,0.187] },
-  nvision: { peso: 708752, eixo: 1.452, meia: 0.837, raio: 0.382, x: [-2.658,2.44], pneu: [0.755,0.432], aro: [0.05, 0.28, 0.137], capo: [1.1,1.079], luzF: [2.241,0.604,0.607], luzT: [-2.281,0.674,0.636], folga: [2.42,0.125,-2.306,0.197] },
 }

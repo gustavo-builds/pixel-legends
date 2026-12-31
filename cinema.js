@@ -2,13 +2,14 @@
 // Escolhe uma tomada, confere se nada tapa a visao pelos proximos segundos, segura de 4 a 8 s e corta para outra diferente.
 import { lim, mix, suave, altoDaPista } from './estrada.js'
 import { adiante } from './parceiros.js'
+import { NOVAS } from './mata-da-descida.js'
 const { abs, min, max, sin, cos, hypot, floor, ceil, atan, tan, exp, PI } = Math
 const COPA = { araucaria: [2.6, 14], mata: [3.4, 9], moita: [1.4, 2.2], sequoia: [2.8, 44], palmeira: [1, 11], samambaia: [1.4, 1.8], pinheiro: [2.9, 14], ipe: [3, 8], iperosa: [3, 8], capim: [.8, 1.6], hortensia: [1.2, 1.5], pedra: [1.3, 1.5] } // raio e altura de cada tipo de planta, no tamanho 1
 export function novoCinema(e, ter, plantas) {
   const N = e.N, P = e.passo, G = 14, grade = new Map(); let semente = 7; const dado = () => (semente = (semente * 16807) % 2147483647) / 2147483647
-  for (const a of plantas) { const t = COPA[a.tipo], k = floor(a.x / G) * 4096 + floor(a.z / G); if (!grade.has(k)) grade.set(k, []); grade.get(k).push([a.x, a.z, a.y + t[1] * a.tam, (t[0] * a.tam) ** 2]) }
+  for (const a of plantas) { const t = COPA[a.tipo] || [NOVAS[a.tipo].raio, NOVAS[a.tipo].alto], k = floor(a.x / G) * 4096 + floor(a.z / G); if (!grade.has(k)) grade.set(k, []); grade.get(k).push([a.x, a.z, a.y + t[1] * a.tam, (t[0] * a.tam) ** 2]) }
   const naCopa = (x, y, z) => { const i = floor(x / G), j = floor(z / G); for (let u = i - 1; u <= i + 1; u++) for (let w = j - 1; w <= j + 1; w++) for (const a of grade.get(u * 4096 + w) || []) if (y < a[2] && (x - a[0]) ** 2 + (z - a[1]) ** 2 < a[3]) return true; return false }
-  const livre = (p, a) => { const dx = a[0] - p[0], dz = a[2] - p[2], L = hypot(dx, dz), n = min(70, ceil(L / 2.2)); if (p[1] < ter.altura(p[0], p[2]) + .5 || naCopa(...p)) return false; for (let k = 1; k < n; k++) { const t = k / n, x = p[0] + dx * t, z = p[2] + dz * t, y = mix(p[1], a[1], t); if (y < ter.altura(x, z) + .2 || naCopa(x, y, z)) return false } return true }
+  const tapa = e.tapa || e.fazenda?.tapa /* o celeiro no meio do atalho (fazenda-pista.js) */, livre = (p, a) => { const dx = a[0] - p[0], dz = a[2] - p[2], L = hypot(dx, dz), n = min(70, ceil(L / 2.2)); if (p[1] < ter.altura(p[0], p[2]) + .5 || naCopa(...p)) return false; for (let k = 1; k < n; k++) { const t = k / n, x = p[0] + dx * t, z = p[2] + dz * t, y = mix(p[1], a[1], t); if (y < ter.altura(x, z) + .2 || naCopa(x, y, z) || tapa?.(x, y, z)) return false } return !tapa?.(...p) }
   // o eixo da estrada em curva macia: em linha reta de ponto a ponto a camera tremeria
   const cr = (v, i) => { const a = floor(i), t = i - a, p = j => v[((a + j) % N + N) % N], p0 = p(-1), p1 = p(0), p2 = p(1), p3 = p(2); return p1 + .5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0))) }
   const ponto = (i, q, alto) => { const tx = cr(e.tx, i), tz = cr(e.tz, i), l = hypot(tx, tz); return [cr(e.x, i) - tz / l * q, cr(e.y, i) - lim(q, -13, 13) * cr(e.inc, i) + alto, cr(e.z, i) + tx / l * q] }
@@ -16,12 +17,10 @@ export function novoCinema(e, ter, plantas) {
   const alarga = (graus, asp) => asp >= 1 ? graus : min(74, 2 * atan(tan(graus * PI / 360) * mix(1, 1.9, suave(1, .5, asp))) * 180 / PI) // em pe, a tela e estreita: abre a lente
   const tele = (S, g, asp, sobra) => lim(2 * atan((S.meia ?? g.L / 2 + sobra) / S.d / min(asp, 1.9)) * 180 / PI, 8, asp < 1 ? 62 : 40) // zoom que mantem o grupo do mesmo tamanho na tela; em pe a fila inteira nao cabe, entao enquadra dois ou tres carros
 
-  // no meio da turma a camera so cabe onde ha espaco: vaga acha o carro mais distante do principal (ate 38 m, na frente ou atras) com 17 m livres depois dele
   const vaga = (g, s) => { const L = g.cs.map(c => [c, s * adiante(e, c, g.cs[0])]).filter(a => a[1] >= 0 && a[1] < 90).sort((a, b) => a[1] - b[1]); let boa = null; L.forEach(([c, d], k) => { if (d <= 38 && (L[k + 1]?.[1] ?? 999) - d > 17) boa = [c, d] }); return boa }
   // algum carro encosta na lente agora ou em dois decimos? (cv = velocidade da camera)
   const esbarra = (p, cv, cs) => cs.some(b => { const C = cos(b.h), I = sin(b.h), vx = b.v * C - b.vy * I - cv[0], vz = b.v * I + b.vy * C - cv[2]; return p[1] < altoDaPista(b.p, b.p.q) + (b.y || 0) + 1.7 && [0, .1, .2].some(s => { const x = p[0] - b.x - vx * s, z = p[2] - b.z - vz * s; return abs(x * C + z * I) < 2.9 && abs(z * C - x * I) < 1.35 }) })
 
-  // cada tomada: quanto dura, quanto se gosta dela e onde a camera fica no instante t. g = o grupo: indice do carro principal, quanto se estende para a frente e para tras, o meio dele
   const TOMADAS = {
     frente: { T: 5.6, gosta: 1.15, monta: (S, g) => { const a = vaga(g, 1); if (a) { S.ate = a[0]; S.troca = { fr: a[1] } } return a }, faz: (S, t, g, asp) => { const k = suave(0, 1, t / 5.6); return { p: ponto(g.i + (g.fr + mix(9.5, 6.6, k) * (asp < 1 ? 1.2 : 1)) / P, S.lado * mix(3.6, -1.4, k), mix(.72, 1.35, k)), fov: alarga(42, asp) } } },
     tras: { T: 5, gosta: .8, monta: (S, g) => { const a = vaga(g, -1); if (a) { S.de = a[0]; S.troca = { tr: -a[1] } } return a }, faz: (S, t, g, asp) => { const k = suave(0, 1, t / 5); return { p: ponto(g.i + (g.tr - mix(6.4, 9.5, k)) / P, S.lado * mix(3.2, -.6, k), mix(1.0, 2.6, k)), fov: alarga(48, asp) } } },
@@ -50,6 +49,6 @@ export function novoCinema(e, ter, plantas) {
     anda(dt, cs, asp, ja = false) { olhaGrupo(cs, dt, ja); t += dt; let corte = false; const acaba = () => !S || t > TOMADAS[S.nome].T || TOMADAS[S.nome].fim?.(S, g) || cego > .45; if (ja || acaba()) { S = null; olhaGrupo(cs, dt, true); escolhe(asp); olhaGrupo(cs, dt, true); corte = true }
       const M = TOMADAS[S.nome]; { const p = S.p || M.faz(S, t, g, asp).p, ex = g.o[0] - p[0], ez = g.o[2] - p[2], l = hypot(ex, ez); S.d = dist(p, g.o); let m = 0; for (const b of g.cs) { const x = b.x - p[0], z = b.z - p[2]; if (hypot(b.x - g.o[0], b.z - g.o[2]) < 40) m = max(m, abs(x * ez - z * ex) / l) } S.meia = min(m + 3.2, asp < 1 ? 9.5 : 26) } const c = M.faz(S, t, g, asp), oq = c.o || g.o; cego = livre(c.p, oq) ? 0 : cego + dt; if (!corte && era) cv = cv.map((v, j) => M.parada ? 0 : v + ((c.p[j] - era[j]) / dt - v) * .3); else cv = M.parada ? [0, 0, 0] : [cs[0].v * cos(cs[0].h), 0, cs[0].v * sin(cs[0].h)]; era = c.p; if (esbarra(c.p, cv, cs)) cego = 9 // antes de encostar, corta
       // olhar com um pouco de peso; altura da camera sem degrau
-      const k = corte ? 1 : 1 - exp(-dt * (M.parada ? 9 : 14)); for (let j = 0; j < 3; j++) { sai[j] += (oq[j] - g.m[j] - sai[j]) * k; o[j] = g.m[j] + sai[j] } // o peso vale so para a distancia ate o carro: assim a mira nunca fica para tras dele
+      const k = corte ? 1 : 1 - exp(-dt * (M.parada ? 9 : 14)); for (let j = 0; j < 3; j++) { sai[j] += (oq[j] - g.m[j] - sai[j]) * k; o[j] = g.m[j] + sai[j] }
       py = corte ? c.p[1] : py + (c.p[1] - py) * (1 - exp(-dt * 6)); S.fov = corte ? c.fov : S.fov + (c.fov - S.fov) * (1 - exp(-dt * 6)); return { p: [c.p[0], py, c.p[2]], o, fov: S.fov, corte, nome: S.nome, d: S.d } } }
 }

@@ -1,7 +1,6 @@
-// A ESTRADA DO MIRANTE (v86): sai da Rodovia antes do tunel, sobe o morro, passa pelo mirante e desce ate a costa. So abre no Passeio: na corrida o guard-rail fica fechado.
 // Em vez de ensinar o jogo a lidar com pista que se divide, existe uma SEGUNDA VOLTA inteira, B: a estrada nova mais o pedaco da Rodovia que as duas voltas dividem. Tudo o que sabe andar num anel
-// (pneu, piloto, companheiros, racha) anda nela sem mudar nada. O carro so troca de volta no BICO, o ponto onde as duas cercas se encontram: antes dele e tudo uma pista larga so.
 import { naPista, altoDaPista, fazLinha, PASSO, VAGA, mix, suave, lim } from './estrada.js'
+import { naIda } from './contramao.js'
 const { PI, sin, cos, abs, min, max, hypot, atan2, floor, round } = Math
 // de onde sai e onde chega (metros do tracado) e os pontos que puxam a curva; asfalto e borda = meia largura; alto = altura do mirante
 export const SUBIDA_ = { sai: 455, chega: 3745, pontos: [[530, 196], [578, 240], [622, 292], [596, 352], [520, 346], [448, 336], [376, 358], [304, 384], [232, 378], [194, 318], [148, 280], [96, 304], [86, 364], [52, 416], [-14, 434], [-76, 438]], borda: 10.4, alto: 74, vista: [388, 370] /* o meio do mirante */ }
@@ -27,7 +26,7 @@ export function fazMirante(e) {
   B.bico = [{ j: j1, i: i1 }, { j: j2, i: i2 }]; B.lado = lado // lado = para que lado da Rodovia ela sai
   // 4) a Rodovia alarga antes do bico ate a beira de fora da estrada nova. Fechada (corrida) e aberta (passeio) sao duas listas prontas
   const aberta = [Float32Array.from(e.esq), Float32Array.from(e.dir)], W = aberta[lado > 0 ? 1 : 0], abre = (de, ate, passo, i0, ultimo) => { let g = i0, ant = null; for (let j = de; j !== ate; j += passo) { const p = naMae(...ponto(j, lado * BR), g), at = [p.i, p.q * lado]; g = p.i; if (ant) { const d = volta(at[0] - ant[0], N), k0 = min(0, d), k1 = max(0, d); for (let i = Math.ceil(ant[0] + k0); i <= ant[0] + k1; i++) { const c = ((i % N) + N) % N; if (volta(i - ultimo, N) * passo > 0) continue; W[c] = max(W[c], mix(ant[1], at[1], d ? (i - ant[0]) / d : 0)) } } ant = at } }
-  abre(0, j1 + 8, 1, iA, floor(i1)); abre(n - 1, j2 - 8, -1, iB, Math.ceil(i2)); const fechada = [e.esq, e.dir]; e.fechada = fechada; e.abre = v => { [e.esq, e.dir] = v ? aberta : fechada; e.aberta = v }
+  abre(0, j1 + 8, 1, iA, floor(i1)); abre(n - 1, j2 - 8, -1, iB, Math.ceil(i2)); const fechada = [e.esq, e.dir]; e.fechada = fechada; e.aberta_ = aberta; e.abre = v => { [e.esq, e.dir] = v ? aberta : fechada; e.aberta = v }
   { // FAIXA PARA ENTRAR E SAIR: a boca de baixo e curta (52 m). Uma faixa a mais, que abre aos poucos ao longo de 90 m, da tempo de mudar de lado sem susto
     const W_ = aberta[lado > 0 ? 1 : 0], F_ = 46, mais = (i, d) => { const c = ((i % N) + N) % N; if (d >= 0 && d <= F_) W_[c] = max(W_[c], 10.4 + 4.8 * suave(F_, 14, d)) }, larga = i => W_[((i % N) + N) % N] > 10.6; let a = floor(i1), b = Math.ceil(i2); while (larga(a - 1) && a > i1 - 130) a--; while (larga(b + 1) && b < i2 + 130) b++; if (floor(i1) - a < 40) for (let d = -8; d <= F_; d++) mais(a - d, max(0, d)); if (b - Math.ceil(i2) < 40) for (let d = -8; d <= F_; d++) mais(b + d, max(0, d)) }
   { let a = floor(i1), b = Math.ceil(i2); while (W[((a - 1) % N + N) % N] > 10.6 && a > i1 - 130) a--; while (W[(b + 1) % N] > 10.6 && b < i2 + 130) b++; B.bocas = [[a, floor(i1)], [Math.ceil(i2), b]] } e.corte = [floor(i1), Math.ceil(i2)] /* ate aqui, e daqui em diante, a pista e larga */
@@ -55,19 +54,22 @@ export function fazMirante(e) {
   B.paraE = j => { j = ((j % NB) + NB) % NB; return j >= n ? modN(iB + j - n) : j <= j1 ? modN(iA + j * bocaA / j1) : j >= j2 ? modN(i2 + (j - j2) * bocaZ / (n - j2)) : null }
   B.vista = vm; B.alto = B.recuo ? B.recuo.a : n; B.metro = j => j < n ? -1 : e.metro(B.paraMae(j)); fazLinha(B); return B
 }
-// QUE VOLTA E ESTA: chamado a cada passo com o carro c. Antes do bico manda a Rodovia; depois dele, quem passou da cerca esta na estrada nova. Devolve a estrada certa e ajeita c.p
 export function escolhe(e, c) {
+  if (e.fazenda) { const r = e.fazenda.escolhe(c); if (r) return r }
+  if (c.via?.espelho) { const p = c.eu_ && e.aberta && c.via.p(c.p); if (!p || p.q * e.mirante.lado < 9.6) return c.via; c.via = null; c.p = p } // quem vem no outro sentido (contramao.js). Voce pode entrar na estrada do mirante tambem por ali
   const B = e.mirante; if (!B) return e; if (c.via === B && c.rota === B) return B /* quem o jogo dirige escolhe antes por onde vai (passeio.js) e fica na volta B ate chegar */; const p = c.p, [A, Z] = B.bico, N = e.N
-  if (c.via === B) { const j = p.i; if (j > B.n - .5 || j < A.j - 5 || j > Z.j + 5 || (j < A.j || j > Z.j) && dentroDaMae(e, B, c, j < B.n / 2 ? A : Z)) { const g = j > B.n - .5 ? B.paraMae(j) : j < B.n / 2 ? A.i - (A.j - j) : Z.i + (j - Z.j); c.via = null; c.p = naPista(e, c.x, c.z, ((g % N) + N) % N); return e } return B }
-  if (!e.aberta || p.q * B.lado < 9.6) return e
+  if (c.via === B) { const j = p.i; if (j > B.n - .5 || j < A.j - 5 || j > Z.j + 5 || (j < A.j || j > Z.j) && dentroDaMae(e, B, c, j < B.n / 2 ? A : Z)) { const g = j > B.n - .5 ? B.paraE(j) : j < B.n / 2 ? A.i - (A.j - j) : Z.i + (j - Z.j); c.via = null; c.p = naPista(e, c.x, c.z, ((g % N) + N) % N); return e } return B }
+  if (!e.aberta || p.q * B.lado < 9.6 || e.soEu && !c.eu_) return e /* 31/12: na Corrida so voce entra (jogo.js); rivais e transito seguem na Rodovia */
   for (const [b, s] of [[A, 1], [Z, -1]]) { const d = volta(p.i - b.i, N) * s; if (d > -3 && d < 26 && p.q * B.lado > 10.4) { const q = naPista(B, c.x, c.z, ((b.j + s * max(d, 0)) % B.N + B.N) % B.N); if (min(q.dir - q.q, q.q + q.esq) > -2.5) { c.via = B; c.p = q; return B } } } return e
 }
 // quantos metros o ponto (Va, a) esta na frente do ponto (Vb, b). V = a volta de cada um (null ou a Rodovia, ou B). Cada um numa estrada: o caminho pelo bico mais perto, sempre positivo
 export function distancia(e, Va, a, Vb, b) {
+  if (Va?.fazenda || Vb?.fazenda) { if (Va === Vb) return volta(a - b, Va.N) * PASSO; if (Va?.fazenda) { a = Va.paraE(a); Va = null } if (Vb?.fazenda) { b = Vb.paraE(b); Vb = null } } // na fazenda: conta pelo pedaco da Rodovia que ela pula
+  if (Va?.espelho || Vb?.espelho) { const s = Vb?.espelho ? -1 : 1; [Va, a] = naIda(Va, a); [Vb, b] = naIda(Vb, b); return s * distancia(e.mae || e, Va, a, Vb, b) } // na frente = para onde b esta indo
   const M = e.mae || e, B = M.mirante, A_ = !!B && Va === B, B_ = !!B && Vb === B; if (A_ === B_) return volta(a - b, (A_ ? B : M).N) * M.passo
-  const [i, j, s] = A_ ? [b, a, -1] : [a, b, 1], t = B.deE(i); if (t !== null) return s * volta(t - j, B.N) * M.passo; const u = B.paraE(j); if (u !== null) return s * volta(i - u, M.N) * M.passo
+  const i = A_ ? b : a, j = A_ ? a : b, s = A_ ? -1 : 1, t = B.deE(i); if (t !== null) return s * volta(t - j, B.N) * M.passo; const u = B.paraE(j); if (u !== null) return s * volta(i - u, M.N) * M.passo
   const [A, Z] = B.bico, N = M.N; return min((((i - A.i) % N) + N) % N + j - A.j, (((Z.i - i) % N) + N) % N + Z.j - j) * M.passo
 }
 // estao no mesmo caminho? (falso so quando um esta na estrada do mirante e o outro na Rodovia, separados)
-export const juntas = (e, Va, a, Vb, b) => { const B = e.mirante; if (!B || (Va === B) === (Vb === B)) return true; const [i, j] = Va === B ? [b, a] : [a, b]; return B.deE(i) !== null || B.paraE(j) !== null }
+export const juntas = (e, Va, a, Vb, b) => { [Va, a] = naIda(Va, a); [Vb, b] = naIda(Vb, b); const B = e.mirante; if (!B || (Va === B) === (Vb === B)) return true; const [i, j] = Va === B ? [b, a] : [a, b]; return B.deE(i) !== null || B.paraE(j) !== null }
 const dentroDaMae = (e, B, c, b) => { const p = naPista(e, c.x, c.z, ((b.i % e.N) + e.N) % e.N); return p.q * B.lado < 9.4 }

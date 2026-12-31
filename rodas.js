@@ -1,6 +1,7 @@
 // AS RODAS DA OFICINA. Cada roda e uma pilha de camadas, de tras para a frente: fundo escuro, disco de freio, pinca (parada), roda (gira) e borda.
 // Cada camada pode ser uma peca pronta daqui ou uma imagem de quem joga. O formato (quanto o centro afunda, quanto a borda e larga) vale para as duas: ate a foto fica concava.
 import { THREE } from './estudio.js'
+import { extrasNovos } from './adesivos.js'
 const { PI, sin, cos, min, max, abs, hypot, asin, acos, ceil } = Math, lim = (x, a, b) => max(a, min(b, x)), mix = (a, b, k) => a + (b - a) * k
 
 // ---------- os desenhos: so raios e aneis, no circulo de raio 1. raio: ang = para onde aponta, r = [de, ate], w(r) = meia largura, torce(r) = quanto entorta. O mesmo desenho faz a roda 3D e a figurinha do menu ----------
@@ -22,15 +23,14 @@ export const DESENHOS = {
 }
 export const FORMATOS = { normal: { nome: 'Normal', fundo: 12, borda: 6 }, concava: { nome: 'Côncava', fundo: 85, borda: 6 }, taluda: { nome: 'Taluda', fundo: 10, borda: 80 } }
 export const DISCOS = { '': 'O dele', liso: 'Liso', furado: 'Furado', riscado: 'Riscado' }
-export const PARTES = { cor: ['Carro', 'r_pintura'], corRoda: ['Roda', 'r_face'], corBorda: ['Borda', 'r_borda'], corDisco: ['Disco', 'r_freio'], corPinca: ['Pinça', 'r_pinca'] }
+export const PARTES = { cor: ['Carro', 'r_pintura'], corRoda: ['Roda', 'r_face'], corBorda: ['Borda', 'r_borda'], corDisco: ['Disco', 'r_freio'], corPinca: ['Pinça', 'r_pinca'], corPerola: ['Reflexo', ''] /* so no perolado */ }
 export const PALETA = [['Prata', '#c3c7cc'], ['Grafite', '#55585e'], ['Preto', '#191a1d'], ['Branco', '#eef0f2'], ['Ouro', '#cda042'], ['Bronze', '#8f5f3a'], ['Vermelho', '#b3121a'], ['Laranja', '#e2560c'], ['Amarelo', '#f0b400'], ['Verde', '#1f7a45'], ['Azul', '#1d4fa8'], ['Azul claro', '#4fb3cf'], ['Roxo', '#5b2a86'], ['Rosa', '#e0508f']]
 
 // ---------- o ajuste de um carro ----------
-// roda: '' = a dele | nome em DESENHOS | 'foto:ID' | 'de:carro'. disco: '' | nome em DISCOS | 'foto:ID'. Medidas: aro em polegadas a mais, pneu e fora em cm, larg em %, camb em graus; altura da carroceria em cm
 const ponta = () => ({ aro: 0, pneu: 0, larg: 100, fora: 0, camb: 0, altura: 0 })
-export const novo = () => ({ roda: '', fundo: 12, borda: 6, disco: '', tamDisco: 74, pinca: true, cor: '', corRoda: '', corBorda: '', corDisco: '', corPinca: '', F: ponta(), T: ponta() })
-export const completa = a => { const n = novo(), num = (o, d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof o?.[k] === typeof v && (typeof v !== 'number' || isFinite(o[k])) ? o[k] : v])); const { F: _, T: __, ...solto } = n; return { ...num(a, solto), F: num(a?.F, n.F), T: num(a?.T, n.T) } }
-export const mexido = a => JSON.stringify(completa(a)) !== JSON.stringify(novo())
+export const novo = () => ({ roda: '', fundo: 12, borda: 6, disco: '', tamDisco: 74, pinca: true, cor: '', corRoda: '', corBorda: '', corDisco: '', corPinca: '', F: ponta(), T: ponta(), ...extrasNovos() /* acabamento, placa, faixa e adesivos (adesivos.js) */ })
+export const completa = a => { const n = novo(), num = (o, d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof o?.[k] === typeof v && (typeof v !== 'number' || isFinite(o[k])) ? o[k] : v])); const { F: _, T: __, ad, ...solto } = n; return { ...num(a, solto), F: num(a?.F, n.F), T: num(a?.T, n.T), ad: Object.fromEntries(Object.entries(ad).map(([z, d]) => [z, num(a?.ad?.[z], d)])) } }
+export const mexido = a => JSON.stringify(completa(a)) !== JSON.stringify(completa(novo())) // os dois passam por completa(): a ordem dos campos tem de ser a mesma
 export const temBorda = a => !!DESENHOS[a.roda], temFormato = a => !!a.roda && !a.roda.startsWith('de:')
 
 // ---------- a malha: vai juntando triangulos por tinta ----------
@@ -72,9 +72,8 @@ function borracha(malha, r0, aro, zk, oco) { const g = malha.geometry, P = g.att
   G.setAttribute('position', new THREE.BufferAttribute(Q, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('_ao', new THREE.BufferAttribute(ao, 1)); if (oco) { const I = g.index.array, J = [], fora = i => hypot(P.getX(i), P.getY(i)) > r0 * .9; for (let t = 0; t < I.length; t += 3) if (fora(I[t]) && fora(I[t + 1]) && fora(I[t + 2])) J.push(I[t], I[t + 1], I[t + 2]); G.setIndex(J) } else G.setIndex(g.index) /* oco: alguns pneus tem uma tampa no meio, que taparia a roda funda */; return G }
 // a roda que veio no modelo: em que altura (z) comeca o que se ve atras dos raios, para o disco novo caber ali
 function atrasDosRaios(gira, s, R) { const mede = (nome, a, b, junta, z) => { for (const o of gira.children) if (nome.test(o.name) && !NOSSO(o)) { const P = o.geometry.attributes.position, k = o.scale.x, t = o.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i) * k + t.x, y = P.getY(i) * k + t.y, r = hypot(x, y) / R, q = (P.getZ(i) * k + t.z) * s; if (r > a && r < b) z = junta(z, q) } } return z }
-  const disco = mede(/_disco/, .2, .95, max, -9); if (disco > -8) return disco + .010 /* o modelo tem disco: o novo entra no lugar dele */; const raio = mede(/_roda/, .3, .74, (z, q) => q > 0 ? min(z, q) : z, 9); return raio > 8 ? .03 : raio - .030 }
+  const disco = mede(/_disco/, .2, .95, max, -9); if (disco > -8) return disco + .010 ; const raio = mede(/_roda/, .3, .74, (z, q) => q > 0 ? min(z, q) : z, 9); return raio > 8 ? .03 : raio - .030 }
 
-// ---------- poe o ajuste num carro ja montado (K = carros.js, mats = as tintas dele). doador = { F, rodas } quando a roda vem de outro carro. Nada do modelo e apagado: some, e volta quando o ajuste e zerado ----------
 const NOSSO = o => o.userData.oficina
 // em alguns modelos um resto da roda original veio preso na lataria, na frente do centro: com roda nova ele some, com a original ele volta
 const vaos = new WeakMap()
@@ -83,7 +82,7 @@ function limpaVao(K, r0, tira) { let topo = K.rodas[0].parent, lat; while (topo 
     if (!G) { lat.updateWorldMatrix(true, true); const pai = K.rodas[0].parent, M = new THREE.Matrix4().copy(pai.matrixWorld).invert().multiply(m.matrixWorld), P = g.attributes.position, v = new THREE.Vector3(), dentro = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); K.rodas.forEach((no, w) => { const B = no.userData.dele; if (hypot(v.x - B.x, v.y - B.y) < B.R * .93 && abs(v.z - B.z) < B.R * .75) dentro[i] |= 1 << w }) }
       const n = g.index ? g.index.count : P.count, q = i => g.index ? g.index.getX(i) : i, J = []; for (let t = 0; t < n; t += 3) { const [x, y, z] = [q(t), q(t + 1), q(t + 2)]; if (!(dentro[x] & dentro[y] & dentro[z])) J.push(x, y, z) } G = new THREE.BufferGeometry(); for (const k in g.attributes) G.setAttribute(k, g.attributes[k]); G.setIndex(J); G.boundingSphere = g.boundingSphere; G.boundingBox = g.boundingBox; vaos.set(g, G) }
     m.geometry = G }) }
-export function vesteCarro(K, mats, a, { foto, foto2, media, doador } = {}) { a = completa(a); const F = K.F, [r0, z0] = F.pneu, nova = temFormato(a), de = a.roda.startsWith('de:') && doador ? doador : null, qualquer = mexido({ ...a, cor: '', corPinca: '' }), cor = (n, h, f) => { const m = mats[n]; m.userData.dele ??= m.color.clone(); if (h) m.color.set(h); else if (f) m.color.set(f); else m.color.copy(m.userData.dele) }
+export function vesteCarro(K, mats, a, { foto, foto2, media, doador } = {}) { a = completa(a); const F = K.F, [r0, z0] = F.pneu, nova = temFormato(a), de = a.roda.startsWith('de:') && doador ? doador : null, qualquer = mexido({ ...a, cor: '', corPinca: '', ...extrasNovos() /* pintura, placa e adesivo nao trocam a roda */ }), cor = (n, h, f) => { const m = mats[n]; m.userData.dele ??= m.color.clone(); if (h) m.color.set(h); else if (f) m.color.set(f); else m.color.copy(m.userData.dele) }
   cor('r_face', a.corRoda, nova ? '#c3c7cc' : '#a9adb3'); cor('r_borda', a.corBorda, '#dfe2e6'); cor('r_freio', a.corDisco, '#8b8f95'); cor('r_pinca', a.corPinca); mats.borrao.userData.dele ??= mats.borrao.color.clone(); const veu = a.corRoda || (a.roda.startsWith('foto:') ? media || '#6d7076' : nova ? '#c3c7cc' : ''); if (veu) mats.borrao.color.set(veu).multiplyScalar(.10); else mats.borrao.color.copy(mats.borrao.userData.dele)
   for (const [n, t] of [['r_foto', foto], ['r_foto2', foto2]]) if (t && mats[n].map !== t) mats[n].map = t
   const sobe = { F: 0, T: 0 }, junta = (pai, malha, tinta, mole = {}) => { const o = malha.isMesh ? malha : new THREE.Mesh(malha, mats[tinta]); o.material = mats[tinta]; o.userData = { oficina: true, tinta: mats[tinta], ...mole }; pai.add(o); return o }
@@ -103,7 +102,6 @@ export function vesteCarro(K, mats, a, { foto, foto2, media, doador } = {}) { a 
     if (nova) { const Q = new Malha(), L = []; for (let j = 0; j <= 4; j++) { const r = mix(.10, P.rf * .92, j / 4); L.push([r * R, P.face(r) + .006]) } Q.gira('borrao', L, 1); const g = new THREE.Group(); g.scale.z = s; lado.add(g); no.userData.borrao = junta(g, Q.pecas()[0][1], 'borrao', { solta: true }); no.userData.borrao.visible = false }
     else { const b = new THREE.Mesh(B.borrao.geometry); b.position.copy(B.borrao.position); b.rotation.copy(B.borrao.rotation); const g = new THREE.Group(), k = R / (r0 * B.R); g.scale.set(k, k, W / (z0 * B.R)); lado.add(g); no.userData.borrao = junta(g, b, 'borrao'); b.visible = false } })
   limpaVao(K, r0, qualquer)
-  // a carroceria: cada ponta sobe ou desce com a altura pedida e com o pneu maior ou menor
   const yF = a.F.altura / 100 + sobe.F, yT = a.T.altura / 100 + sobe.T; K.altura = yF || yT ? { y: (yF + yT) / 2, a: Math.atan((yF - yT) / (F.eixo * 2)), F: yF, T: yT } : null; return a }
 export const maisBaixo = (F, e) => -Math.floor((F.folga ? F.folga[e === 'F' ? 1 : 3] - .035 : .08) * 200) / 2 // ate onde a ponta pode descer sem o para-choque encostar no chao (cm)
 
@@ -116,7 +114,6 @@ export function figuraDisco(id) { const k = 'd-' + id; if (feitas[k]) return fei
 
 // ---------- imagens de quem joga: ficam so neste aparelho ----------
 const T = 256
-// pedacos ligados de pontos que passam no teste: devolve so os que encostam na beirada ou tem tamanho de vao de roda
 function buracos(passa, menor) { const dono = new Int32Array(T * T).fill(-1), fica = new Uint8Array(T * T), pilha = []; for (let i = 0; i < T * T; i++) { if (dono[i] >= 0 || !passa(i)) continue; const L = []; let beira = false; pilha.push(i); dono[i] = i; while (pilha.length) { const j = pilha.pop(), x = j % T, y = j / T | 0; L.push(j); if (!x || !y || x === T - 1 || y === T - 1) beira = true; for (const k of [x && j - 1, x < T - 1 && j + 1, y && j - T, y < T - 1 && j + T]) if (k !== false && k !== 0 && dono[k] < 0 && passa(k)) { dono[k] = i; pilha.push(k) } } if (beira || L.length > menor) for (const j of L) fica[j] = 1 } return fica }
 export async function importa(arquivo) { // acha a roda na imagem, corta em quadrado e guarda pequena. O transparente do PNG e respeitado; numa foto sem transparencia so sai o fundo CLARO e liso, o preto nunca. Devolve { dado, vaza }
   const i = await createImageBitmap(arquivo), k = T / max(i.width, i.height), c = document.createElement('canvas'), w = c.width = max(1, i.width * k | 0), h = c.height = max(1, i.height * k | 0), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, px = (a, b) => { const o = (b * w + a) * 4; return [d[o], d[o + 1], d[o + 2], d[o + 3]] }

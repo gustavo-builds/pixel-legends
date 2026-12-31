@@ -1,11 +1,11 @@
 // COMO O CARRO ANDA. Sem 3D: recebe pedal e volante, devolve posicao, velocidade, rotacao do motor e o angulo da asa.
 // Cada pneu e calculado sozinho: quanto peso tem em cima, em que piso esta e quanto escorrega. O resto (sair de frente, rodar, travar) nasce disso.
-import { naPista, altoDaPista, poca, mix, lim, suave, ASFALTO } from './estrada.js'
+import { naPista, altoDaPista, poca, mix, lim, suave, ASFALTO, aperto } from './estrada.js'
 import { FICHAS } from './garagem.js'
+import { FAZENDA } from './fazenda-pista.js'
 import { dirige, curvaNaFrente, viaDaqui } from './pilotagem.js'
 const { min, max, abs, sin, cos, tan, atan, atan2, exp, sign, hypot, sqrt, floor, PI } = Math
 const volta = a => atan2(sin(a), cos(a)), G = 9.81
-// A ficha de cada carro vem da garagem. tras/frente = distancia do centro de peso ate os eixos; adere = quanto o pneu segura no [seco, molhado]; reparte = quanto da forca vai para tras; corrida = forca a mais so na rodovia, para todos chegarem juntos
 // solta_ = pisar fundo em baixa e media velocidade vence os pneus de tras: [quanto, ate que velocidade em m/s]. As duas rodas giram juntas (diferencial blocante) e a eletronica deixa. Quem nao tem, nao tem
 export { FICHAS }
 // rodas: 0 tras direita, 1 tras esquerda, 2 frente direita, 3 frente esquerda (x para a frente, y para a direita)
@@ -17,11 +17,11 @@ const segura = molhado => mix(F0.adere[0], F0.adere[1], molhado) // aderencia do
 const torque = r => { for (let i = 1; i < TORQUE.length; i++) if (r <= TORQUE[i][0]) return mix(TORQUE[i - 1][1], TORQUE[i][1], (r - TORQUE[i - 1][0]) / (TORQUE[i][0] - TORQUE[i - 1][0])); return 0 }
 
 export function novoCarro(e, i = 8, q = 2) {
-  const c = { asa: 0, percorrido: 0, molhado: 0, ajudas: true, solto: false, vivo: 0, larga: 0, pausa: 0, piso: Array.from({ length: 4 }, () => ({ mu: 1, tipo: 'asfalto', poca: 0 })), carga: [0, 0, 0, 0], om: [0, 0, 0, 0], gira: [0, 0, 0, 0], desliza: [0, 0, 0, 0], ks: [0, 0, 0, 0], abs: [1, 1, 1, 1], }
+  const c = { asa: 0, percorrido: 0, molhado: 0, ajudas: true, solto: false, vivo: 0, larga: 0, pausa: 0, piso: Array.from({ length: 4 }, () => ({ mu: 1, tipo: 'asfalto', poca: 0 })), carga: [0, 0, 0, 0], om: [0, 0, 0, 0], gira: [0, 0, 0, 0], desliza: [0, 0, 0, 0], ks: [0, 0, 0, 0], abs: [1, 1, 1, 1], via: null, v: 0, vy: 0, bico: 0, bicov: 0, torto: 0, tonto: 0, grave: 0, alivio: 0, afogado: 0, folego: 0, mantem: false, tirou: 0, cresce: 1, sabao: 0, deve: 0, custo: 0, r: 0, h: 0, d: 0, ax: 0, ay: 0, rola: 0, rolav: 0, merg: 0, mergv: 0, tc: 1, freiando: false, rapido: false, estado: 'recolhida', batida: 0, raspa: 0, engates: 0, anda_: 0, chute: 9, chuta: 0, turbo: 0, troca: 0, espera: 0, re: false, agindo: '', deriva: false, lado: 0, angulo: 0, alvo: 0, db: 0, solta: 0, pir: 0, maoT: 0, caminho: 0, forte: 1, dura: 0, embalo: 0, pe: 0, vira: 0, voa: false, alto: 0, vz: null, noAr: 0, pouso: 0, pousos: 0, voou: 0, proa: 0, antes: 0, resto: 0, vq: 0, toques: 0, rpm: LENTA, x: 0, z: 0, marcha: 0, p: null, /* daqui em diante, o que so aparece andando */ guia: undefined, toque: undefined, nova: undefined, eu_: undefined, queima: undefined, arrasta: undefined, cola: undefined, freia_: undefined, sobra: undefined, limpo_: undefined, parado: undefined, corte: undefined, curso: undefined, ajeita: undefined, encosta: 0, nitro: undefined, y: undefined, rota: undefined }
   return poe(e, c, i, q, 0)
 }
-export function poe(e, c, i, q = 2, v = 0) { // coloca o carro num ponto da pista, ja na velocidade pedida
-  i = ((Math.round(i) % e.N) + e.N) % e.N; Object.assign(c, { via: e.ramal ? e : null /* em qual das duas voltas ele esta: a Rodovia ou a do mirante (mirante.js) */, v, vy: 0, bico: 0, bicov: 0, torto: 0, tonto: 0, grave: 0, alivio: 0, afogado: 0, folego: ALIVIO.dura, mantem: false, tirou: 0, cresce: 1, sabao: 0, deve: 0, custo: 0, r: v * e.k[i], h: atan2(e.tz[i], e.tx[i]), d: 0, ax: 0, ay: 0, rola: 0, rolav: 0, merg: 0, mergv: 0, tc: 1, freiando: false, rapido: v > 20, asa: v > 20 ? 12 : 0, estado: 'recolhida', batida: 0, raspa: 0, engates: 0, anda_: 0, chute: 9, chuta: 0, turbo: 0, troca: 0, espera: 0, re: false, agindo: '', deriva: false, vivo: 0, larga: 0, lado: 0, angulo: 0, alvo: 0, db: 0, solta: 0, caminho: 0, forte: 1, dura: 0, embalo: 0, pe: 0, vira: 0, voa: false, alto: 0, vz: null, noAr: 0, pouso: 0, pousos: c.pousos || 0, voou: 0, proa: 0, antes: 0, resto: 0, vq: 0, toques: c.toques || 0, rpm: LENTA, x: e.x[i] - e.tz[i] * q, z: e.z[i] + e.tx[i] * q })
+export function poe(e, c, i, q = 2, v = 0) {
+  i = ((Math.round(i) % e.N) + e.N) % e.N; Object.assign(c, { via: e.ramal || e.espelho ? e : null /* em qual das duas voltas ele esta: a Rodovia ou a do mirante (mirante.js) */, v, vy: 0, bico: 0, bicov: 0, torto: 0, tonto: 0, grave: 0, alivio: 0, afogado: 0, folego: ALIVIO.dura, mantem: false, tirou: 0, cresce: 1, sabao: 0, deve: 0, custo: 0, r: v * e.k[i], h: atan2(e.tz[i], e.tx[i]), d: 0, ax: 0, ay: 0, rola: 0, rolav: 0, merg: 0, mergv: 0, tc: 1, freiando: false, rapido: v > 20, asa: v > 20 ? 12 : 0, estado: 'recolhida', batida: 0, raspa: 0, engates: 0, anda_: 0, chute: 9, chuta: 0, turbo: 0, troca: 0, espera: 0, re: false, agindo: '', deriva: false, vivo: 0, larga: 0, lado: 0, angulo: 0, alvo: 0, db: 0, solta: 0, pir: 0, maoT: 0, caminho: 0, forte: 1, dura: 0, embalo: 0, pe: 0, vira: 0, voa: false, encosta: 0, alto: 0, vz: null, noAr: 0, pouso: 0, pousos: c.pousos || 0, voou: 0, proa: 0, antes: 0, resto: 0, vq: 0, toques: c.toques || 0, rpm: LENTA, x: e.x[i] - e.tz[i] * q, z: e.z[i] + e.tx[i] * q })
   c.om.fill(v / R); c.marcha = 0; while (!F0.eletrico && c.marcha < MARCHAS.length - 1 && v / R * MARCHAS[c.marcha] * FINAL * 9.549 > 4200) c.marcha++; c.p = naPista(e, c.x, c.z, i); return c
 }
 
@@ -35,12 +35,16 @@ function asaAtiva(c, freio, dt) {
   const alvo = c.freiando ? 30 : c.rapido ? 12 : 0; c.asa += (alvo - c.asa) * (1 - exp(-dt * (c.freiando ? 11 : 4)))
 }
 // Que chao esta debaixo de um pneu, e quanto ele segura
+const MU_TERRA = FAZENDA.mu, ROCA = v => 2 + .60 * v // metros por segundo ao quadrado que a plantacao tira
 function pisoDe(e, o, i, q, molhado, v) {
-  const a = abs(q); o.poca = 0; o.fora = 0
-  if (a < (e.asfalto || ASFALTO)) { o.tipo = 'asfalto'; o.poca = molhado > .05 ? poca(e, i, q) * molhado : 0
+  const a = abs(q); o.poca = 0; o.fora = 0; o.roca = 0
+  if (e.terra && i > e.terra[0] && i < e.terra[1]) { o.tipo = 'terra'; o.roca = i > e.bico[0].j && i < e.bico[1].j ? suave(FAZENDA.meia - .1, FAZENDA.meia + 2, a) : 0 /* dentro da plantacao */; o.mu = mix(MU_TERRA[0], MU_TERRA[1], molhado) * segura(0); return o }
+  if (a < (e.asfalto || ASFALTO) - aperto(e, i)) { o.tipo = 'asfalto'; o.poca = molhado > .05 ? poca(e, i, q) * molhado : 0
     // numa poca, acima de uns 65 km/h, o pneu comeca a boiar na agua (aquaplanagem)
     o.mu = segura(molhado) * (1 - .52 * o.poca * suave(16, 30, abs(v))) }
   else if (e.atalho && a > 10.5 && q * e.atalho.lado > 0 && i >= e.atalho.a && i <= e.atalho.b) { o.tipo = 'terra'; o.fora = 1; o.mu = mix(.80, .66, molhado) * segura(0) } // atalho de terra: mais curto, mas o pneu segura menos e o chao puxa
+  else if (e.praia) { const n = ((Math.round(i) % e.N) + e.N) % e.N, P = e.praia[n]; if (!P) { o.tipo = 'asfalto'; o.fora = 1; o.mu = segura(molhado) * .93; return o } const W = q > 0 ? e.dir[n] : e.esq[n], mar = q * e.s < 0, d = a - W
+    if (mar && (P === 2 ? d > 1.2 : d > 4.9) || d > 2.8) { o.tipo = 'asfalto'; o.fora = 26; o.mu = segura(molhado) * .70 } else { o.tipo = 'asfalto'; o.fora = d > .3 ? 3.5 : 1; o.mu = segura(molhado) * .9 } }
   else { o.tipo = 'asfalto'; o.fora = 1; o.mu = segura(molhado) * .93 } // acostamento e area de escape: pavimentados, seguram um pouco menos e freiam um pouco
   return o
 }
@@ -67,7 +71,6 @@ function tirouOPe(c, gas, freio, volante, mao, pede, dt) { const p = min(1, F0.p
 // DE LADO NA RODOVIA. Pouco angulo: o pneu ainda rola, segura quase tudo e quase nao freia. Muito angulo: ele raspa, segura menos e come velocidade, e quanto mais depressa pior, porque o motor ja nao tem forca de sobra. E isso que da peso: escancarou a 200 por hora, o carro para de correr
 const alta = V => suave(34, 72, V), pegaDeLado = ab => mix(1, .88, suave(.14, .52, ab)), raspaDeLado = (ab, V) => 1.3 * mix(.45, 1 + .5 * alta(V), suave(.14, .46, ab))
 const MAO = .62 // o freio de mao trava as rodas de tras: freia quase como o pedal no fundo
-// Na rodovia (limpo) soltar a traseira e escolha sua: freio de mao com volante, ou freio forte com o volante quase todo virado, abaixo de 160 km/h. Aliviou o volante, o carro endireita sozinho. Curva rapida e freada em linha reta ficam no trilho.
 function derrapa(c, gas, freio, volante, mao, mu, dt, limpo) {
   const v = c.v, V = hypot(v, c.vy), b = -atan2(c.vy, max(v, 1)); c.pausa = max(0, c.pausa - dt); c.vira += (volante - c.vira) * (1 - exp(-dt * 9)); c.embalo += (gas - c.embalo) * (1 - exp(-dt * (gas > c.embalo ? 6 : 1.3))); c.pe += (gas - c.pe) * (1 - exp(-dt * 7)) // o pe tem um atraso curto: o carro responde com peso, nao na hora
   if (!c.deriva) { const tras = -atan2(c.vy - B * c.r, max(v, 1)), pede = abs(c.r * v) / (mu * G), largou = limpo ? tirouOPe(c, gas, freio, volante, mao, pede, dt) : false, puxou = mao > .3 && abs(volante) > .2, cutucou = freio > (limpo ? .6 : .3) && abs(volante) > (limpo ? .8 : .5) && v > 14 && !(limpo && v > 44) && pede > (limpo ? .84 : .55), soltou = abs(tras) > (limpo ? .34 : c.pausa > 0 ? .28 : SOLTOU) && c.batida < .3
@@ -81,8 +84,8 @@ function derrapa(c, gas, freio, volante, mao, mu, dt, limpo) {
 }
 // As forcas do drift no carro inteiro: [para a frente, para a direita] em m/s2 e o giro em rad/s2
 // VOCE NO VOLANTE, NA RODOVIA (seu_): puxar o freio de mao solta a TRASEIRA, nao o carro. Antes o caminho virava um quarto a menos do que so virando o volante, e o freio de mao ainda comia 50 km/h em um segundo: dai a mureta. O rival dosa isso sozinho; gente nao.
-// Agora o caminho vira pelo menos o mesmo que agarrado (vezes fecha), e o freio de mao segura menos. Serra, rivais e piloto nao mudam. Medido em medidas/mao-na-curva.mjs
 export const SEU = { fecha: 1.52 /* agarrado, com o ar apertando, o carro faz 1,46 vez o que o pneu seguraria parado */, freia: .20, puxa: .55 } // freia: em vez de MAO; puxa: quanto do motor continua empurrando com o freio de mao puxado
+const DRIFT = [0, 0, 0] // a resposta mora sempre no mesmo lugar: nada novo na memoria a cada passo
 function forcasDoDrift(c, mu, acel, para, mao, gx, gy, limpo) {
   const seu_ = limpo && c.eu_ ? 1 : 0, mu0 = mu
   if (limpo) mu *= pegaDeLado(abs(atan2(c.vy, max(c.v, .5))))
@@ -91,11 +94,10 @@ function forcasDoDrift(c, mu, acel, para, mao, gx, gy, limpo) {
   const segue = (limpo ? min(FORCA * mu / F0.adere[0], F0.forca * (1 + .35 * (c.nitro || 0)) / V) : FORCA * mu / F0.adere[0]) * c.turbo * acel * (1 - puxa * (seu_ ? 1 - SEU.puxa : 1)) * cb - (PERDE + ACERTO.ARRASTA * acel) * mg * abs(sb) * (limpo ? raspaDeLado(ab, V) : 1) - .3 - F0.ar[2] * V * V / MA - .72 * mg * para - (limpo ? (seu_ ? SEU.freia : MAO) * mg * min(1, mao) : 3) * puxa
   c.db = c.r - (curva + gx * sb + gy * cb) / V // quanto o angulo esta abrindo
   const w = mix(3.6, 5, puxa) * (limpo ? 1 - .15 * alta(V) : 1), mola = w * w * (c.alvo - b) - 1.8 * w * c.db, solto = (-(.5 + (c.tonto ? POUSO.acerta * (1 - c.grave) * min(1, 2 * c.tonto) : 0)) * b - c.r) * 7
-  return [segue * cb + curva * sb, curva * cb - segue * sb, lim(mix(mola, solto, c.larga), -14, 14)]
+  DRIFT[0] = segue * cb + curva * sb; DRIFT[1] = curva * cb - segue * sb; DRIFT[2] = lim(mix(mola, solto, c.larga), -14, 14); return DRIFT
 }
 
 // O TRANCO DA TROCA, so para voce no volante e na rodovia (c.eu_): enquanto a embreagem esta aberta o carro segura; quando a marcha engata, a rotacao que sobrou vai de uma vez para as rodas e ele chuta.
-// O que perde na segurada volta inteiro no chute: a arrancada leva o mesmo tempo (medidas/arrancada.mjs). segura em m/s2, dura = segundos do chute
 export const TRANCO = { segura: 3.4, dura: .20, forte: 6 }
 const tranco = c => { const T = F0.troca, t = c.chute; if (!(t < T + TRANCO.dura)) return 0; const S = TRANCO.segura * c.chuta; return t < T ? -S : S * T * Math.PI / (2 * TRANCO.dura) * sin(Math.PI * (t - T) / TRANCO.dura) }
 
@@ -113,60 +115,62 @@ function cambio(c, gas, freio, dt) {
 // O POUSO depende de como o carro SAIU do chao: c.torto = angulo entre o bico e o caminho na decolagem.
 // Saiu alinhado (menos de 10 graus): no ar o bico acaba de se acertar com o caminho e ele pousa reto, com a aderencia inteira. So a suspensao trabalha, para cima e para baixo (suspensao.js le c.pouso e c.pousos).
 // Saiu de lado: as rodas de tras tocam o chao atravessadas. A traseira abre mais um pouco e segura menos por quase um segundo, na medida do angulo (c.grave, 0 a 1; c.tonto = quanto falta passar). Pouco torto o carro se acerta quase sozinho; muito torto, so com um toque de contraesterco.
-// PESO NO AR: caindo a 9,8 como na vida real, um salto a 250 por hora dura quase um segundo e parece balao. O carro sobe com duas vezes isso, chega ao topo e despenca com tres e meia: perto de 0,8 s no ar. Os pesados (Challenger, GT500, N Vision) caem um pouco mais depressa que os leves (AE86, F1 LM)
 // CARGA: a asa e o assoalho empurram o carro para baixo, cada vez mais com a velocidade. Carro de aerodinamica solta do chao mais tarde, sobe menos e cai antes; carro alto e sem asa voa mais. O Mustang, o R34 e o 180SX sao a regua (.4): neles nada muda
-const prende = c => (F0.carga < .4 ? .4 * (F0.carga - .4) : F0.carga - .4) * SALTO.ar * (c.v / 68) ** 2 // quem nao tem asa voa so um pouco mais: a conta inteira erguia o Trueno a 2,4 m, o dobro da F40 (v66)
+let SA = null
+const prende = c => (F0.carga < .4 ? .4 * (F0.carga - .4) : F0.carga - .4) * SA.ar * (c.v / 68) ** 2
 export const G_AR = 30
 // O NARIZ sai no angulo da rampa e vai baixando ate casar com a pista onde o carro vai cair (ondeCai), um pouco mais baixo conforme o PESO DO MOTOR (mergulho): motor na frente cai de bico, motor no meio quase nivelado, motor atras mais nivelado ainda. Antes ele caia sozinho pelo peso do motor e passava do ponto: chegava ate 6 graus abaixo da pista, de bico. Soltar o gas ou frear no ar baixa mais um pouco.
-// O POUSO TEM DOIS TEMPOS. 1) toca o eixo que esta mais baixo (quase sempre o da frente): ele engole a queda, os pneus dele ja mordem e o bico se acerta. 2) o carro gira em cima desse eixo e a outra ponta despenca: ai o carro inteiro assenta. Motor na frente: um decimo de segundo ou mais entre as duas pancadas. Motor central ou atras: quase juntas
-export const SALTO = { sobe: 20, cai: 56, vira: [1.2, -1.8], pesado: .22, sai: .16, baixa: [.066, .096], ritmo: [.45, 1.8], bicudo: [.115, .15, .05], mira: 12, gas: .012, freio: .05, sobra: .06, gira: 30, forte: 16, vale: 14.2, perde: .115, chumbo: .20, afoga: .85, volta: 1.2, ar: 17 } // forca que puxa para baixo na subida e na descida (a queda vale quase 3 vezes a subida, v66: antes era 1,7 e o carro parecia boiar no topo); de que velocidade vertical ate qual uma vira a outra, em m/s: troca quase no topo; quanto o peso do carro mexe nisso; giro do nariz ao sair da rampa; quantos radianos ele chega abaixo da pista (motor atras, motor na frente) e com que pressa mira; quanto o gas e o freio mudam isso; quanto da queda sobra para a outra ponta e com que forca ela cai; que queda (m/s) vale pancada inteira; quanto da velocidade um pouso forte custa, e quanto a mais num carro de duas toneladas; quanto da forca do motor some na pancada e em quantos segundos ela volta; quanto a carga do ar vale a 245 por hora (m/s2)
+export const SALTO = { sobe: 20, cai: 56, vira: [1.2, -1.8], pesado: .22, sai: .16, baixa: [.066, .096], ritmo: [.45, 1.8], bicudo: [.115, .15, .05], mira: 12, gas: .012, freio: .05, sobra: .06, gira: 30, forte: 16, vale: 14.2, perde: .115, chumbo: .20, afoga: .85, volta: 1.2, ar: 17 }
 export const POUSO = { torto: .18, cheio: .45, gira: 2.6, solta: .5, volta: 1.1, acerta: 5 } // de quantos radianos em diante conta; quantos a mais para o efeito inteiro; giro da traseira (rad/s); aderencia que some; quanto do efeito passa por segundo; quanto o carro pouco torto se acerta sozinho
 function atravessa(c, volante) { const s = min(1, (abs(c.torto) - POUSO.torto) / POUSO.cheio) * suave(.05, .5, c.pouso), S = sign(c.torto)
   if (!c.deriva) { c.deriva = true; c.embalo = max(c.embalo, .6) } c.vira = volante; c.larga = 1 - suave(.06, .30, abs(volante)); c.dura = 0; /* vale o volante de agora: da para virar as rodas ainda no ar */ c.vivo = 1; c.lado = S; c.forte = max(c.forte, .8); c.tonto = 1; c.grave = s; c.r += S * POUSO.gira * s }
 function chaoSobe(c) { const p = c.p, ca = cos(c.h), sa = sin(c.h), vx = ca * c.v - sa * c.vy, vz = sa * c.v + ca * c.vy; return (vx * p.tx + vz * p.tz) * p.rampa - (-vx * p.tz + vz * p.tx) * p.inc } // a quantos m/s o chao sobe embaixo do carro
-// quanto o nariz pesa: 1,4 no GT500 e no R34, perto de 1,3 nos outros. Antes o carro de motor central voava nivelado e caia com as quatro rodas de uma vez, chapado: sem a frente bater primeiro, o salto nao tem peso. Quem voa menos tempo (asa) baixa o nariz mais depressa, quem voa mais baixa mais devagar: todos chegam ao chao com quase o mesmo mergulho
-const noNariz = c => (F0.nariz || max(1.25 + (B / L - .39) * .3, 1 + (B / L - .49) * 5)) * (1 + prende(c) / SALTO.sobe)
+const noNariz = c => (F0.nariz || max(1.25 + (B / L - .39) * .3, 1 + (B / L - .49) * 5)) * (1 + prende(c) / SA.sobe)
 // O SALTO CUSTA VELOCIDADE: no ar ninguem empurra, e na pancada o pneu e a mola comem embalo. Sai em dois goles, um por eixo, na medida da queda. Depois o motor ainda demora a empurrar de novo (c.afogado): o carro tem de se levantar da pancada
 const cobra = (c, dt) => { if (!(c.deve > 0)) return; const V = hypot(c.v, c.vy), tira = min(c.deve, (c.deve * 16 + 4) * dt), f = max(0, 1 - tira / max(V, 1)); c.deve -= tira; c.v *= f; c.vy *= f }
 // quanto o nariz chega abaixo da pista: B / L e a parte do peso que esta nas rodas da frente (930 .39, F40 .42, RX-7 .50, R34 .57, Delta .60). Salto mais longo mergulha mais, com teto de 4 graus
-const mergulho = tempo => min(.105, mix(SALTO.baixa[0], SALTO.baixa[1], lim((B / L - .39) / .21, 0, 1)) * lim(tempo / .6, .75, 1.15)) // v66: de 4 a 6 graus. Ele: 'o natural e o carro cair de bico por causa do peso'
+const mergulho = tempo => min(.105, mix(SA.baixa[0], SA.baixa[1], lim((B / L - .39) / .21, 0, 1)) * lim(tempo / .6, .75, 1.15))
 // ONDE ELE VAI CAIR: segue o voo ate achar a pista. Devolve (segundos que faltam, inclinacao da pista la)
-const pesa = (vz, peso) => mix(SALTO.sobe, SALTO.cai * peso, suave(SALTO.vira[0], SALTO.vira[1], vz))
-function ondeCai(e, c) { const N = e.N, p = c.p, anda_ = max(c.v, 8) / e.passo, peso = 1 + SALTO.pesado * (lim((MA - 950) / 1000, 0, 1.1) - .5), h = .04; let y = 0, vz = c.vz, t = 0, j = 0, alto = c.alto
+// o pulo com gravidade igual na subida e na descida: a menor que ainda pousa a tempo
+function soltaCom(e, c, P) { SA = c.sa = { ...SALTO, ...P }; if (!P.g) return; for (let g = P.g; ; g += 1.5) { SA.sobe = SA.cai = g; if (g > 40 || ondeCai(e, c)[0] <= P.arMax) return } }
+const pesa = (vz, peso) => mix(SA.sobe, SA.cai * peso, suave(SA.vira[0], SA.vira[1], vz))
+function ondeCai(e, c) { const N = e.N, p = c.p, anda_ = max(c.v, 8) / e.passo, peso = 1 + SA.pesado * (lim((MA - 950) / 1000, 0, 1.1) - .5), h = .04; let y = 0, vz = c.vz, t = 0, j = 0, alto = c.alto
   for (; t < 1.6; ) { vz -= (pesa(vz, peso) + prende(c)) * h; y += vz * h; t += h; const a = p.i + anda_ * t, i = Math.floor(a), f = a - i; j = ((i % N) + N) % N; const agora = c.alto + y - (mix(e.y[j], e.y[(j + 1) % N], f) - p.y); if (agora <= 0 && vz < 0) { t -= h * min(1, -agora / max(.001, alto - agora)); break } alto = agora }
   return [t, e.rampa[j]] }
 function noAr(e, c, gas, volante, dt, freio = 0) {
   if (c.proa) cobra(c, dt)
-  if (!c.proa) { const cam_ = c.vz / max(c.v, 12); const [falta, la] = ondeCai(e, c), quer = la - mergulho(c.noAr + falta) - SALTO.freio * freio + SALTO.gas * (gas - 1); c.bicov += ((quer - c.bico) / max(falta, .06) * mix(SALTO.ritmo[0], SALTO.ritmo[1], c.noAr / max(.02, c.noAr + falta)) /* pulinho de um quadro: 0 / 0 deixava o carro voando para sempre */ /* na subida o nariz quase nao mexe; na queda o motor puxa cada vez mais depressa */ - c.bicov) * (1 - exp(-dt * SALTO.mira)); c.bico = min(c.bico + c.bicov * dt, cam_ + .22) }
+  if (!c.proa) { const cam_ = c.vz / max(c.v, 12); const [falta, la] = ondeCai(e, c), quer = la - mergulho(c.noAr + falta) - SA.freio * freio + SA.gas * (gas - 1); c.bicov += ((quer - c.bico) / max(falta, .06) * mix(SA.ritmo[0], SA.ritmo[1], c.noAr / max(.02, c.noAr + falta)) /* pulinho de um quadro: 0 / 0 deixava o carro voando para sempre */ /* na subida o nariz quase nao mexe; na queda o motor puxa cada vez mais depressa */ - c.bicov) * (1 - exp(-dt * SA.mira)); c.bico = min(c.bico + c.bicov * dt, cam_ + .22) }
   const p0 = c.p, N = e.N, R0 = c.r; let vx = cos(c.h) * c.v - sin(c.h) * c.vy, vz = sin(c.h) * c.v + cos(c.h) * c.vy; const V = hypot(vx, vz), f = 1 - F0.ar[2] * V * dt / MA; vx *= f; vz *= f; c.x += vx * dt; c.z += vz * dt
   const reto = abs(c.torto) < POUSO.torto, b0 = -atan2(c.vy, max(c.v, 1)); c.r = R0 * exp(-dt * mix(9, 4, suave(POUSO.torto, .6, abs(c.torto)))); c.h = volta(c.h + c.r * dt - (reto ? b0 * (1 - exp(-dt * (c.proa > 0 ? 14 : 5))) : 0)); c.v = cos(c.h) * vx + sin(c.h) * vz; c.vy = -sin(c.h) * vx + cos(c.h) * vz
   c.ax += (0 - c.ax) * (1 - exp(-dt * 14)); c.ay += (0 - c.ay) * (1 - exp(-dt * 14)); c.merg += (0 - c.merg) * (1 - exp(-dt * 6)); c.rola += (0 - c.rola) * (1 - exp(-dt * 6)); c.mergv = c.rolav = 0; { const a = volante * (c.curso || 0); c.d += lim(a - c.d, -dt * 3, dt * 3) } // as rodas viram no ar, mas so valem quando tocam o chao
   for (let w = 0; w < 4; w++) { c.carga[w] = 0; c.desliza[w] = 0; c.ks[w] = 0; const livre = c.v / R * (1 + (w < 2 ? .09 * gas : 0)); c.om[w] += (livre - c.om[w]) * (1 - exp(-dt * 9)); c.gira[w] = (c.gira[w] + c.om[w] * dt) % (2 * PI) } cambio(c, gas, 0, dt); c.turbo += (gas - c.turbo) * (1 - exp(-dt * F0.turbo))
-  let q = naPista(e, c.x, c.z, p0.i); if (bate(e, c, q, 0, 0, dt)) q = naPista(e, c.x, c.z, q.i); let di = q.i - p0.i; if (di > N / 2) di -= N; else if (di < -N / 2) di += N; c.percorrido += di * e.passo; c.p = q
+  let q = naPista(e, c.x, c.z, p0.i); if (bate(e, c, q, 0, 0, dt)) q = naPista(e, c.x, c.z, q.i); let di = q.i - p0.i; if (di > N / 2) di -= N; else if (di < -N / 2) di += N; c.percorrido += di * e.passo * (e.vale ? e.vale(p0.i) : 1); c.p = q
   const chao = altoDaPista(q, q.q), sobe = chaoSobe(c), meio = L / 2; c.noAr += dt
-  if (!c.proa) { const peso = 1 + SALTO.pesado * (lim((MA - 950) / 1000, 0, 1.1) - .5); c.vz -= (pesa(c.vz, peso) + prende(c)) * dt; c.y += c.vz * dt; c.alto = c.y - chao; const ponta = c.noAr > .12 ? meio * (c.bico - q.rampa) : 0 /* logo na saida a rampa ainda esta embaixo da traseira */
+  if (!c.proa) { const peso = 1 + SA.pesado * (lim((MA - 950) / 1000, 0, 1.1) - .5); c.vz -= (pesa(c.vz, peso) + prende(c)) * dt; if (SA !== SALTO && c.muda) { /* o impulso do pulo entra aos poucos, em 12 centesimos, e nunca devolve o carro para a rampa */ let d = c.muda0 * dt / .12; if (abs(d) >= abs(c.muda)) d = c.muda; c.muda -= d; if (d < 0) d = -min(-d, max(0, c.vz - sobe - .2)); c.vz += d } c.y += c.vz * dt; c.alto = c.y - chao; const ponta = c.noAr > .12 ? meio * (c.bico - q.rampa) : 0 /* logo na saida a rampa ainda esta embaixo da traseira */
     if (c.alto <= 0 && c.vz > sobe) { c.y = chao; c.alto = 0 } // raspou a crista mas sobe mais depressa que ela: nao e pouso, senao perdia o impulso e o mesmo salto saia ora alto, ora baixo
-    else if (c.alto <= abs(ponta)) { c.resto = 2 * abs(ponta); c.proa = c.antes = ponta <= 0 ? 1 : -1; const queda = max(0, sobe - c.vz - c.proa * meio * c.bicov); c.vq = SALTO.sobra * queda; if (c.noAr > .12) { c.pouso = min(1, queda / SALTO.forte); c.custo = SALTO.perde * (1 + SALTO.chumbo * lim((MA - 950) / 1000, 0, 1.1)) * min(.95, (queda / SALTO.vale) ** 1.3) * c.v + SALTO.bicudo[2] * c.v * suave(SALTO.bicudo[0], SALTO.bicudo[1], q.rampa - c.bico) /* freou no ar e bateu bicudo demais: paga mais 5% */; c.deve += .4 * c.custo; c.toques++ } } } // tocou o primeiro eixo
-  if (c.proa) { c.vq += SALTO.gira * dt; c.resto = max(0, c.resto - c.vq * dt); c.alto = c.resto / 2; c.y = chao + c.alto; c.vz = sobe; c.bicov = 0; c.bico = q.rampa - c.proa * c.resto / L
+    else if (c.alto <= abs(ponta)) { c.resto = 2 * abs(ponta); c.proa = c.antes = ponta <= 0 ? 1 : -1; const queda = max(0, sobe - c.vz - c.proa * meio * c.bicov); c.vq = SA.sobra * queda; if (c.noAr > .12) { c.pouso = min(1, queda / SA.forte); c.custo = SA.perde * (1 + SA.chumbo * lim((MA - 950) / 1000, 0, 1.1)) * min(.95, (queda / SA.vale) ** 1.3) * c.v + SA.bicudo[2] * c.v * suave(SA.bicudo[0], SA.bicudo[1], q.rampa - c.bico) /* freou no ar e bateu bicudo demais: paga mais 5% */; c.deve += .4 * c.custo; c.toques++ } } } // tocou o primeiro eixo
+  if (c.proa) { c.vq += SA.gira * dt; c.resto = max(0, c.resto - c.vq * dt); c.alto = c.resto / 2; c.y = chao + c.alto; c.vz = sobe; c.bicov = 0; c.bico = q.rampa - c.proa * c.resto / L
     if (c.resto <= 0) { c.alto = 0; c.voa = false; c.proa = 0; c.y = chao; if (c.noAr > .12) { c.deve += .6 * c.custo; c.pousos++; c.afogado = c.pouso; c.voou = c.noAr; if (!reto) atravessa(c, volante); else if (c.deriva) { c.deriva = false; c.vivo = 0; c.angulo = 0; c.pausa = .5 } } for (let w = 0; w < 4; w++) c.om[w] = c.v / R } } // a outra ponta caiu: agora sao quatro rodas no chao
   return c
 }
 export const ALIVIO = { bico: .25, pneu: .25, dura: .45, some: 4.5 } // soltar o pe: quanto o giro cresce, quanto o pneu da frente segura a mais, por quantos segundos, e com que pressa passa
 export function anda(e, c, { gas = 0, freio = 0, volante = 0, mao = 0 }, dt) {
-  if (c.deve) cobra(c, dt)
+  SA = c.pulo?.salto && c.sa || SALTO; if (c.deve) cobra(c, dt)
   if (c.voa) return noAr(e, c, gas, volante, dt, freio)
-  if (c.afogado) c.afogado = max(0, c.afogado - dt / SALTO.volta)
+  if (c.afogado) c.afogado = max(0, c.afogado - dt / SA.volta)
   asaAtiva(c, freio, dt); const n = max(1, Math.ceil(dt / .0024)), h = dt / n; c.batida *= exp(-dt * 5); c.raspa = max(0, c.raspa - dt * 5); c.agindo = ''
   const p0 = c.p, th = atan2(p0.tz, p0.tx), i0 = Math.floor(p0.i), N = e.N, rel0 = volta(c.h - th), ca = cos(rel0), sa = sin(rel0)
   // ladeira, inclinacao da curva e lombadas: mudam o empurrao e o peso
   const gt = -G * p0.rampa, gq = G * p0.inc, gx = gt * ca + gq * sa, gy = -gt * sa + gq * ca, vale = (e.rampa[(i0 + 4) % N] - e.rampa[(i0 - 4 + N) % N]) / (8 * e.passo), peso = lim(G + c.v * c.v * (vale + p0.k * p0.inc * sign(ca) * sign(ca)), 3, 18)
   for (let w = 0; w < 4; w++) pisoDe(e, c.piso[w], p0.i + (RX[w] * ca - RY[w] * sa) / e.passo, p0.q + RX[w] * sa + RY[w] * ca, c.molhado, c.v)
-  if (c.cola) for (const ps of c.piso) ps.mu *= c.cola // so os parceiros: um pouco mais de aderencia para acompanhar voce. O seu carro nunca tem isso
-  const nitro = c.nitro || 0, limpo = c.limpo_ = e.grip || 0; if (limpo) for (const ps of c.piso) ps.mu *= limpo
+  if (c.cola) for (let w = 0; w < 4; w++) c.piso[w].mu *= c.cola // so os parceiros: um pouco mais de aderencia para acompanhar voce. O seu carro nunca tem isso
+  const nitro = c.nitro || 0, limpo = c.limpo_ = e.grip || 0; if (limpo) for (let w = 0; w < 4; w++) c.piso[w].mu *= limpo
   const mu = (c.piso[2].mu + c.piso[3].mu + c.piso[0].mu + c.piso[1].mu) / 4
   // re: com o carro parado, o freio vira marcha a re
   if (!c.re && freio > .1 && gas < .1 && !mao && c.v < .3) c.parado = (c.parado || 0) + dt; else c.parado = 0
   if (c.parado > .25) c.re = true; if (c.re && (gas > .1 || (freio < .05 && abs(c.v) < .3))) { if (c.v > -.4) c.re = false }
+  // a plantacao da fazenda segura o carro (fazenda-pista.js): quanto mais dentro e mais depressa, mais freia. La no meio ele nao passa de uns 30 por hora, entao cortar pela roca nunca compensa
+  const roca = (c.piso[0].roca + c.piso[1].roca + c.piso[2].roca + c.piso[3].roca) / 4 || 0; if (roca > 0) { const V = Math.hypot(c.v, c.vy), k = V > .1 ? max(0, 1 - ROCA(V) * roca * dt / V) : 1; c.v *= k; c.vy *= k }
   if (c.nova) { const frente = curvaNaFrente(e, c), via = viaDaqui(e, c); for (let k = max(1, Math.ceil(dt / .005)), j = k; j--;) dirige(c, { gas, freio, volante, mao }, dt / k, { F0, A, R, mu, gx, frente, via }); cambio(c, c.re ? freio : gas, c.re ? gas : freio, dt); c.chute = 9; /* sem tranco no carro: a marcha se ouve e a camera sente de leve */ return depois(e, c, p0, volante, gas, dt) } // voce no volante (pilotagem.js). A troca de marcha aqui e so som
   // freio de mao + acelerador com o carro parado: segura a frente, solta a traseira e queima pneu
   derrapa(c, gas, freio, volante, mao, mu, dt, limpo)
@@ -185,17 +189,17 @@ export function anda(e, c, { gas = 0, freio = 0, volante = 0, mao = 0 }, dt) {
     const alvo = c.deriva ? lim(atan2(c.vy + A * c.r, max(v, 3)) + .12 * c.vira, -.68, .68) : lim(volante * curso + contra, -.6, .6)
     c.d += lim(alvo - c.d, -h * (c.deriva ? 9 : 5.5), h * (c.deriva ? 9 : 5.5))
     // ar: a asa em 12 graus aperta a traseira; em 30 aperta mais e ainda segura o carro
-    const a12 = suave(0, 12, c.asa), a30 = suave(12, 30, c.asa), aperta = F0.asa ? [v * v * (.10 + .55 * a12 + .75 * a30) / 2, v * v * .12 / 2] : [v * v * F0.ar[0] / 2, v * v * F0.ar[1] / 2], ar = -v2 * (F0.asa ? .40 + .06 * a12 + .75 * a30 : F0.ar[2]) * (1 - .18 * nitro) // asa fixa: aperta e segura sempre igual
+    const a12 = suave(0, 12, c.asa), a30 = suave(12, 30, c.asa), apT = F0.asa ? v * v * (.10 + .55 * a12 + .75 * a30) / 2 : v * v * F0.ar[0] / 2, apF = F0.asa ? v * v * .12 / 2 : v * v * F0.ar[1] / 2, ar = -v2 * (F0.asa ? .40 + .06 * a12 + .75 * a30 : F0.ar[2]) * (1 - .18 * nitro) // asa fixa: aperta e segura sempre igual
     // peso que muda de lado: freou vai para a frente, acelerou para tras, curva para fora
     const lon = MA * (.35 * c.ax + .65 * c.merg) * H / L / 2, lat = MA * (.35 * c.ay + .65 * c.rola) * H / (2 * T)
     // motor e ajudas eletronicas
-    let m = 0; if (c.troca <= 0) { const cheio = torque(F0.eletrico ? c.rpm / (1 + .18 * nitro) : c.rpm) * (1 + .35 * nitro) * (limpo && F0.corrida || 1) * (.55 + .45 * c.turbo) * (1 - SALTO.afoga * suave(0, .8, c.afogado)) * acel, solto = F0.eletrico ? -260 * (1 - acel) * suave(150, 900, c.rpm) : -(22 + .011 * c.rpm) * (1 - acel) * suave(850, 1500, c.rpm); m = (cheio * c.tc + solto) * MARCHAS[c.marcha] * FINAL * .9; if (c.corte > 0) m = min(m, 0) } if (c.re) m = v > -5.5 ? -freio * MA * 1.06 : 0
+    let m = 0; if (c.troca <= 0) { const cheio = torque(F0.eletrico ? c.rpm / (1 + .18 * nitro) : c.rpm) * (1 + .35 * nitro) * (limpo && F0.corrida || 1) * (.55 + .45 * c.turbo) * (1 - SA.afoga * suave(0, .8, c.afogado)) * acel, solto = F0.eletrico ? -260 * (1 - acel) * suave(150, 900, c.rpm) : -(22 + .011 * c.rpm) * (1 - acel) * suave(850, 1500, c.rpm); m = (cheio * c.tc + solto) * MARCHAS[c.marcha] * FINAL * .9; if (c.corte > 0) m = min(m, 0) } if (c.re) m = v > -5.5 ? -freio * MA * 1.06 : 0
     const torce = suave(.3, .6, abs(volante)), abusa = F0.solta_ && !c.re && !queima && !c.deriva ? F0.solta_[0] * suave(.72, .98, acel) * (1 - suave(F0.solta_[1] * .55, F0.solta_[1], v)) * (1 - .7 * c.molhado) * mix(.15 + .55 * suave(20, 12, v), 1, torce) : 0 // pe no fundo num carro forte de tracao traseira
     // perto do limite o pneu de tras cede antes do da frente: quanto mais rapido e mais volante, mais cedo o carro sai de traseira. Gas ou freio na curva ajudam a soltar
     const pede = abs(c.r * v) / (mu * G), aperto = !c.deriva && v > 8 ? suave(.45, .9, abs(volante)) * suave(.60, .92, pede) : 0, cede = limpo ? 1 : 1 - CEDE * aperto * (.6 + .4 * max(acel, para, suave(19, 27, v)))
     let fx = ar - (abs(v) > .2 ? sign(v) * .013 * MA * G : 0), fy = 0, mz = 0, patina = 0; const trasMais = c.deriva ? max(.94, F0.reparte) : F0.reparte
     for (let w = 0; w < 4; w++) {
-      const f = w > 1, dir = w % 2 ? -1 : 1, ps = c.piso[w], fz = max(40, MA * peso * (f ? B : A) / L / 2 + aperta[f ? 1 : 0] + (f ? -lon : lon) - dir * lat * 2 * (f ? .57 : .43)); c.carga[w] = fz
+      const f = w > 1, dir = w % 2 ? -1 : 1, ps = c.piso[w], fz = max(40, MA * peso * (f ? B : A) / L / 2 + (f ? apF : apT) + (f ? -lon : lon) - dir * lat * 2 * (f ? .57 : .43)); c.carga[w] = fz
       const d = f ? c.d : 0, cd = cos(d), sd = sin(d), ux = v - c.r * RY[w], uy = c.vy + c.r * RX[w], ul = ux * cd + uy * sd, ut = -ux * sd + uy * cd, base = max(abs(ul), 2.5)
       const m1 = ps.mu * (f ? F0.largo[2] * (1 + ALIVIO.pneu * morde) : F0.largo[0]) * (1.07 - .07 * fz / (MA * G / 4)) * (f ? 1 : cede) * (1 - (f ? SABAO.frente : SABAO.tras) * c.sabao), kp = ps.tipo === 'terra' ? .20 : .11, ap = ps.tipo === 'terra' ? .24 : f ? .150 : F0.largo[1] // pneu com muito peso rende um pouco menos por quilo
       const k = (c.om[w] * R - ul) / base, sx = k / kp, sy = ut / base / ap, s = hypot(sx, sy) + 1e-6, F = m1 * fz * pneu(s) / s, fl = F * sx, ff = -F * sy
@@ -208,7 +212,7 @@ export function anda(e, c, { gas = 0, freio = 0, volante = 0, mao = 0 }, dt) {
       c.om[w] = o; c.gira[w] = (c.gira[w] + o * h) % (2 * PI)
       const agua = ps.poca * lim(ul, -30, 30) * 16, X = fl * cd - ff * sd - agua - (ps.tipo === 'terra' ? lim(ul, -8, 8) * 28 : 0), Y = fl * sd + ff * cd; fx += X; fy += Y; mz += RX[w] * Y - RY[w] * X; if (ps.fora) fx -= .012 * fz * lim(v, -1, 1)
     }
-    if (c.vivo > 0) { const [dx, dy, giro] = forcasDoDrift(c, mu, acel, para, mao, gx, gy, limpo); fx = mix(fx, MA * dx, c.vivo); fy = mix(fy, MA * dy, c.vivo); mz = mix(mz, IZ * giro, c.vivo) }
+    if (c.vivo > 0) { forcasDoDrift(c, mu, acel, para, mao, gx, gy, limpo); const dx = DRIFT[0], dy = DRIFT[1], giro = DRIFT[2]; fx = mix(fx, MA * dx, c.vivo); fy = mix(fy, MA * dy, c.vivo); mz = mix(mz, IZ * giro, c.vivo) }
     if (abusa > 0) mz += IZ * 8 * abusa * (1 - torce) * (v * tan(c.d) / L - c.r) // patinando em linha reta ele solta fumaca, mas nao rebola
     if (firme > 0 && !c.deriva && !puxa) mz += IZ * 11 * firme * (.96 * mu * G / va * (1 + ALIVIO.bico * morde) * lim(c.d / curso, -1, 1) - c.r) // rodovia: em alta velocidade o carro gira na medida do volante, sem passar do ponto e sem ficar balancando
     if (!queima && !c.deriva) { // tracao: segura a patinada aos poucos, sem cortar e soltar. Volante virado = deixa patinar mais
@@ -224,31 +228,64 @@ export function anda(e, c, { gas = 0, freio = 0, volante = 0, mao = 0 }, dt) {
 }
 // o fim do passo, igual nos dois modos: mureta, onde o carro esta na pista e o salto
 function depois(e, c, p0, volante, acel, dt) { const N = e.N
+  if (e.praia) { let f = 0; for (let w = 0; w < 4; w++) f += c.piso[w].fora || 0; f /= 4; if (f > 1) { const V = hypot(c.v, c.vy); if (V > 1) { const k = max(0, 1 - .118 * (f - 1) * (1 + V / 12) * dt / V); c.v *= k; c.vy *= k } } } // NA PRAIA (pisoDe): fora do asfalto a calcada e a areia puxam, mais quanto mais depressa. Ir por fora nunca e mais rapido
   let q = naPista(e, c.x, c.z, p0.i); if (bate(e, c, q, volante, acel, dt)) q = naPista(e, c.x, c.z, q.i)
-  let di = q.i - p0.i; if (di > N / 2) di -= N; else if (di < -N / 2) di += N; c.percorrido += di * e.passo; c.p = q
-  if (e.saltos?.length) { const antes = c.vz, sobe = chaoSobe(c); if (antes !== null && c.v > 30 && antes - (G_AR + prende(c)) * dt > sobe) { c.voa = true; c.bico = p0.rampa; c.bicov = -SALTO.sai * noNariz(c) * min(1.8, 68 / c.v); c.proa = 0; c.torto = -atan2(c.vy, c.v); c.noAr = 0; c.custo = 0; c.y = altoDaPista(q, q.q); c.vz = antes; c.alto = 0 } else c.vz = sobe }
+  let di = q.i - p0.i; if (di > N / 2) di -= N; else if (di < -N / 2) di += N; c.percorrido += di * e.passo * (e.vale ? e.vale(p0.i) : 1); c.p = q
+  if (e.saltos?.length) { const antes = c.vz, sobe = chaoSobe(c); if (antes !== null && c.v > 30 && antes - (G_AR + prende(c)) * dt > sobe) { c.voa = true; c.bico = p0.rampa; c.bicov = -SA.sai * noNariz(c) * min(1.8, 68 / c.v); c.proa = 0; c.torto = -atan2(c.vy, c.v); c.noAr = 0; c.custo = 0; c.y = altoDaPista(q, q.q); c.vz = antes; c.alto = 0; if (c.pulo?.salto) { const P = c.pulo.salto; c.muda = c.muda0 = antes * ((P.impulso || 1) - 1); c.vz = antes + c.muda; soltaCom(e, c, P); c.vz = antes } else c.sa = null } else c.vz = sobe }
   return c
 }
 // GUARD-RAIL. A lataria escorrega nele: perde so a velocidade que ia contra a parede, quase sem atrito, e o carro vai se alinhando com ela.
 // Nada de quicar nem de grudar: quem esterca para fora descola, e de frente para a parede o bico gira para o lado da pista.
-const QUINAS = [[1, 1], [1, -1], [-1, 1], [-1, -1]]
+const QUINAS = [[1, 1], [1, -1], [-1, 1], [-1, -1]], TOCA = new Float64Array(16)
+const le0 = (v, i) => { const N = v.length, a = floor(i), o = i - a; return mix(v[(a % N + N) % N], v[((a + 1) % N + N) % N], o) }
+// o que encosta perde a velocidade que ia contra a peca e mais um pouco, como na mureta, sem girar
+function esbarra(e, c, dt) { const f0 = cos(c.h), f1 = sin(c.h), G_ = e.solidos, A = F0.quina[0], B = F0.quina[1], gx = floor(c.x / 8), gz = floor(c.z / 8); c.poste = max(0, (c.poste || 0) - dt)
+  for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) { const L = G_.get(a * 4096 + b); if (!L) continue; for (const [x, z, r] of L) { const dx = x - c.x, dz = z - c.z, ao = dx * f0 + dz * f1, lo = -dx * f1 + dz * f0; if (abs(ao) > A + r || abs(lo) > B + r) continue
+    // a peca e fina: o carro resvala de lado. Pega na quina, perde pouco; pega no meio do para-choque, perde bem mais e e jogado para o lado da pista
+    const meio = 1 - abs(lo) / (B + r), p = c.p, praPista = (-p.tz * -f1 + p.tx * f0) * (p.q > 0 ? -1 : 1) > 0 ? 1 : -1, sai = abs(lo) < .35 ? praPista : -sign(lo), fundo = sai === -sign(lo) ? B + r - abs(lo) : B + r + abs(lo)
+    c.x += -f1 * sai * fundo; c.z += f0 * sai * fundo; if (c.poste <= 0 && abs(c.v) > 2) { const perde = mix(.06, .42, meio * meio); c.v *= 1 - perde; c.vy = sai * max(abs(c.vy), 1.5); c.batida = max(c.batida, min(1, .25 + meio)); c.raspa = 1; c.poste = .5 } } } }
 function bate(e, c, p, volante, acel, dt) {
-  c.ajeita = max(0, (c.ajeita || 0) - dt); if (min(p.dir - p.q, p.q + p.esq) > 5) return false
-  const f = [cos(c.h), sin(c.h)], l = [-f[1], f[0]], N = e.N, le = (v, i) => { const a = floor(i), o = i - a; return mix(v[(a % N + N) % N], v[((a + 1) % N + N) % N], o) }; let fundo = -9, nx = 0, nz = 0, s = 0; const toca = []
-  for (const [a, b] of QUINAS) { const lx = a * F0.quina[0], ly = b * F0.quina[1], ox = f[0] * lx + l[0] * ly, oz = f[1] * lx + l[1] * ly, ao = ox * p.tx + oz * p.tz, q = p.q - ox * p.tz + oz * p.tx - p.k * ao * ao / 2, i = p.i + ao / e.passo, S = q > 0 ? 1 : -1, W = S > 0 ? e.dir : e.esq, dentro = S * q - le(W, i); if (dentro <= fundo && dentro <= -.08) continue
-    const ab_ = (le(W, i + 2) - le(W, i - 2)) / (4 * e.passo), abre = abs(ab_) > .8 ? sign(ab_) * .3 : ab_ /* o bico da saida do mirante: a largura cai de uma vez. Ali a parede vira uma cunha, que joga o carro para um dos lados em vez de parar ele seco */, n = hypot(1, abre), ax = (-p.tz * S - p.tx * abre) / n, az = (p.tx * S - p.tz * abre) / n; if (dentro > -.08) toca.push([ox, oz, ax, az]); if (dentro > fundo) { fundo = dentro; nx = ax; nz = az; s = S } } // a 8 cm ja conta como encostado: assim o contato nao liga e desliga
-  let vx = f[0] * c.v + l[0] * c.vy, vz = f[1] * c.v + l[1] * c.vy; const V0 = hypot(vx, vz); if (!toca.length && !(c.ajeita > 0 && fundo > -1.6 && V0 < 7)) return false
+  c.ajeita = max(0, (c.ajeita || 0) - dt); c.encosta = max(0, (c.encosta || 0) - dt); const ME = e.muroE || e.esq, MD = e.muroD || e.dir; if (e.solidos) esbarra(e, c, dt); if (min((e.muroD ? le0(MD, p.i) : p.dir) - p.q, p.q + (e.muroE ? le0(ME, p.i) : p.esq)) > 5) return false
+  const f0 = cos(c.h), f1 = sin(c.h), l0 = -f1, l1 = f0, N = e.N, le = (v, i) => { const a = floor(i), o = i - a; return mix(v[(a % N + N) % N], v[((a + 1) % N + N) % N], o) }; let fundo = -9, nx = 0, nz = 0, s = 0, nt = 0
+  for (let z_ = 0; z_ < 4; z_++) { const lx = QUINAS[z_][0] * F0.quina[0], ly = QUINAS[z_][1] * F0.quina[1], ox = f0 * lx + l0 * ly, oz = f1 * lx + l1 * ly, ao = ox * p.tx + oz * p.tz, q = p.q - ox * p.tz + oz * p.tx - p.k * ao * ao / 2, i = p.i + ao / e.passo, S = q > 0 ? 1 : -1, W = S > 0 ? MD : ME, dentro = S * q - le(W, i); if (dentro <= fundo && dentro <= -.08) continue
+    const ab_ = (le(W, i + 2) - le(W, i - 2)) / (4 * e.passo), abre = abs(ab_) > .8 ? sign(ab_) * .3 : ab_ /* o bico da saida do mirante: a largura cai de uma vez. Ali a parede vira uma cunha, que joga o carro para um dos lados em vez de parar ele seco */, n = hypot(1, abre), ax = (-p.tz * S - p.tx * abre) / n, az = (p.tx * S - p.tz * abre) / n; if (dentro > -.08) { const o = nt++ * 4; TOCA[o] = ox; TOCA[o + 1] = oz; TOCA[o + 2] = ax; TOCA[o + 3] = az } if (dentro > fundo) { fundo = dentro; nx = ax; nz = az; s = S } } // a 8 cm ja conta como encostado: assim o contato nao liga e desliga
+  let vx = f0 * c.v + l0 * c.vy, vz = f1 * c.v + l1 * c.vy; const V0 = hypot(vx, vz), solto = !nt && !(c.ajeita > 0 && fundo > -1.6 && V0 < 7); if (solto && !(c.encosta > 0 && (c.nova || fundo > -1.2))) return false
   // rumo da parede no sentido da pista (ou no contrario, se o carro ja vem virado). bico > 0: apontado para a parede
-  let tx = -nz * s, tz = nx * s, vai = 1; if (tx * p.tx + tz * p.tz < 0) { tx = -tx; tz = -tz } if (f[0] * tx + f[1] * tz < -.55) { tx = -tx; tz = -tz; vai = -1 }
-  const S = s * vai, bico = S * atan2(tx * f[1] - tz * f[0], tx * f[0] + tz * f[1])
-  if (toca.length) { if (fundo > 0) { const sai = fundo > .12 ? fundo - .06 : fundo * .5; c.x -= nx * sai; c.z -= nz * sai } if (vx * nx + vz * nz > -.12) c.raspa = 1; if (bico > .3) c.ajeita = 1.2
+  let tx = -nz * s, tz = nx * s, vai = 1; if (tx * p.tx + tz * p.tz < 0) { tx = -tx; tz = -tz } if (f0 * tx + f1 * tz < -.55) { tx = -tx; tz = -tz; vai = -1 }
+  const S = s * vai, bico = S * atan2(tx * f1 - tz * f0, tx * f0 + tz * f1)
+  if (c.nova && !c.re && V0 > 8) return raspaVoce(c, p, dt, { grip: e.grip || 1, nt, fundo, nx, nz, tx, tz, vai, S, bico, vx, vz, V0, volante, f0, f1, l0, l1 })
+  // logo depois de um raspao, ainda colado: se o bico comecou a girar para FORA, o giro vai morrendo em vez de atravessar a pista. Estercou para fora, ou esta de drift, ele e livre
+  if (solto) { const alvo = vai * V0 * p.k; if (V0 > 14 && !c.deriva && S * (c.r - alvo) < 0) c.r += (alvo - c.r) * (1 - exp(-dt * 10)) * (1 - suave(.1, .5, max(0, -S * volante))); return false }
+  let rasa = 0; if (nt) { if (fundo > 0) { const sai = fundo > .12 ? fundo - .06 : fundo * .5; c.x -= nx * sai; c.z -= nz * sai } if (vx * nx + vz * nz > -.12) c.raspa = 1; if (bico > .3) c.ajeita = 1.2
     // pancada: a quina que bateu gira o carro (de frente, nao: ele so para). Encostada leve: so tira a velocidade que ia contra a parede, sem mexer no giro (era isso que piscava)
-    const gira = 1 - suave(.6, 1.1, bico); for (const [ox, oz, ax, az] of toca) { const vn = (vx - oz * c.r) * ax + (vz + ox * c.r) * az; if (vn > 1.2) { const u = -az, w = ax, vt = vx * u + vz * w, on = (ox * az - oz * ax) * gira, j = vn / (1 / MA + on * on / IZ); vx -= j * ax / MA; vz -= j * az / MA; c.r -= j * on / IZ; const at = sign(vt) * min(.10 * j / MA, abs(vt)); vx -= at * u; vz -= at * w; c.batida = max(c.batida, min(1, vn / 11)) } }
+    // RASPAO (dez 2026): o que decide se a batida gira o carro e o angulo em que o CARRO VEM contra a parede, nao para onde o bico aponta. De raspao (ate uns 15 graus) a quina nao gira nada: a lataria
+    // so perde a velocidade que ia contra a parede e escorrega encostada. Era o giro dessa quina que jogava o bico para a outra mureta (ping-pong). De 15 a 31 graus o giro volta aos poucos; de frente, ele so para
+    const vnC = vx * nx + vz * nz, vtC = abs(vx * tx + vz * tz); rasa = 1 - suave(.26, .55, atan2(max(0, vnC), vtC + .5)); const gira = (1 - rasa) * (1 - rasa) * (1 - suave(.6, 1.1, bico)); if (rasa > .5 && V0 > 14) c.encosta = .35; for (let z_ = 0; z_ < nt; z_++) { const o_ = z_ * 4, ox = TOCA[o_], oz = TOCA[o_ + 1], ax = TOCA[o_ + 2], az = TOCA[o_ + 3], vn = (vx - oz * c.r) * ax + (vz + ox * c.r) * az; if (vn > 1.2) { const u = -az, w = ax, vt = vx * u + vz * w, on = (ox * az - oz * ax) * gira, j = vn / (1 / MA + on * on / IZ); vx -= j * ax / MA; vz -= j * az / MA; c.r -= j * on / IZ; const at = sign(vt) * min(.10 * j / MA, abs(vt)); vx -= at * u; vz -= at * w; c.batida = max(c.batida, min(1, vn / 11)) } }
     const vn = vx * nx + vz * nz, foge = max(0, -S * volante), quer = -.9 * suave(.1, .5, foge); if (vn > quer) { const m = max(vn, 0), d = (quer - min(vn, 0)) * (1 - exp(-dt * 8)) - m; vx += d * nx; vz += d * nz } } // volante para longe da parede: descola
   // o carro acompanha a parede: gira junto com a curva dela e, se o bico aponta para dentro, vira para o lado da pista
   const V = hypot(vx, vz), gira = vai * V * p.k - S * min(2.8, 2.8 * max(0, bico) + (V < 4 ? .5 * suave(.05, .3, bico) : 0)); if ((acel > .05 || V > 2) && S * (c.r - gira) > 0) c.r += (gira - c.r) * (1 - exp(-dt * 14)) * suave(-.12, .03, bico)
-  if (toca.length && V > 14) { const raspa = min(V, 45) * .10 * dt; vx -= vx / V * raspa; vz -= vz / V * raspa } // raspar custa embalo: depressa demais para a curva, ele perde velocidade ate conseguir sair
-  c.v = vx * f[0] + vz * f[1]; c.vy = vx * l[0] + vz * l[1]; return toca.length > 0
+  // ENCOSTADO: de raspao e depressa, o bico vai assentando paralelo a parede e PARA ali, sem passar do ponto. Antes so se segurava o giro para dentro; o giro para fora seguia solto e levava o carro
+  // atravessado para a mureta do outro lado. Quem esterca para fora continua descolando; no drift, a traseira encostada (bico para fora) nao e mexida
+  if (nt && rasa > 0 && V > 14) { const peso = rasa * (1 - suave(.1, .5, max(0, -S * volante))) * suave(14, 25, V) * (bico > -.25 && !(c.deriva && bico < 0) ? 1 : 0), alvo = vai * V * p.k - S * min(2.8, 2.8 * max(0, bico)); c.r += (alvo - c.r) * (1 - exp(-dt * 10)) * peso }
+  if (nt && V > 14) { const raspa = min(V, 45) * .10 * dt; vx -= vx / V * raspa; vz -= vz / V * raspa } // raspar custa embalo: depressa demais para a curva, ele perde velocidade ate conseguir sair
+  c.v = vx * f0 + vz * f1; c.vy = vx * l0 + vz * l1; return nt > 0
+}
+// dez graus atravessam a rua em um segundo. Aqui a parede mexe em tres coisas, nenhuma delas o rumo para fora: 1) come a velocidade que ia contra ela, e mais um tanto conforme o angulo; 2) deixa o caminho paralelo a ela; 3) por
+export const ENCOSTA = { dura: 1.1, abre: .065, resto: .12, custa: [.25, .90], pneu: 1.1, freia: 14 } // segundos em que ela ainda segura; angulo maximo de saida logo depois do toque (rad) e quanto cresce ate acabar; quanto da pancada vira perda de velocidade, [de raspao, em cheio]
+function raspaVoce(c, p, dt, { grip, nt, fundo, nx, nz, tx, tz, vai, S, bico, vx, vz, V0, volante, f0, f1, l0, l1 }) {
+  let w = c.r - c.db; const junto = vai * V0 * p.k // junto: o giro de quem anda paralelo a parede
+  if (nt) {
+    if (fundo > 0) { const sai = fundo > .12 ? fundo - .06 : fundo * .5; c.x -= nx * sai; c.z -= nz * sai }
+    const vn = vx * nx + vz * nz, vt = vx * tx + vz * tz; if (vn > -.12) c.raspa = 1; if (bico > .3) c.ajeita = 1.2; c.encosta = ENCOSTA.dura
+    if (vn > 0) { const come = sign(vt) * min(abs(vt), vn * mix(ENCOSTA.custa[0], ENCOSTA.custa[1], suave(.26, .9, atan2(vn, abs(vt))))); vx -= vn * nx + come * tx; vz -= vn * nz + come * tz; if (vn > 1.2) c.batida = max(c.batida, min(1, vn / 11)) }
+    const quer = -.9 * suave(.1, .5, max(0, -S * volante)), v1 = min(vn, 0); if (v1 > quer) { const d = (quer - v1) * (1 - exp(-dt * 8)); vx += d * nx; vz += d * nz } // volante para longe da parede: descola
+    if (S * (w - junto) > 0) w += (junto - w) * (1 - exp(-dt * 14))
+    const V = hypot(vx, vz), raspa = min(V, 45) * .10 * dt; if (V > 14) { vx -= vx / V * raspa; vz -= vz / V * raspa } }
+  // SAIR DELA: quanto mais perto do angulo maximo, menos o volante abre. Vale para os lados da parede, entao em curva o carro acompanha a curva dela
+  const foi = 1 - c.encosta / ENCOSTA.dura, teto = (ENCOSTA.abre + ENCOSTA.resto * foi * foi) * (c.deriva ? 1.5 : 1), sai_ = atan2(-(vx * nx + vz * nz), abs(vx * tx + vz * tz)), pode = (teto - sai_) * 9, abre = -S * (w - junto)
+  if (abre > pode) w = junto - S * pode
+  { const V = hypot(vx, vz), cabe = sqrt(segura(c.molhado) * grip * G * ENCOSTA.pneu / max(abs(p.k), 1e-4)), tira = ENCOSTA.freia * suave(0, .2, V / cabe - 1) * dt; if (V > 14 && tira > 0) { vx -= vx / V * tira; vz -= vz / V * tira } }
+  c.v = vx * f0 + vz * f1; c.vy = vx * l0 + vz * l1; c.r = w + c.db; return nt > 0
 }
 export const anguloDaRoda = c => c.d * 180 / PI
 
@@ -275,7 +312,7 @@ export function piloto(e, c, ritmo = mix(.74, .68, c.molhado), ensaio = null) {
 // curva e cruza (so na rodovia): a curvatura do tracado de corrida daqui a m metros, e quanto ele atravessa a pista
 const AMORTECE = .28 // segura o balanco da traseira em alta velocidade
 const DOSA = .7 // de lado, abriu mais do que queria: quanto do gas ele tira para a curva fechar
-const T_MAO = .4 // o piloto do jogo da um toque leve no freio de mao: ele ja chega na velocidade certa e nao precisa dele para frear
+const T_MAO = .4
 const PULSO = .28 // rodovia: um toque no freio de mao solta a traseira, e dali em diante e so acelerador e volante
 function ensaiado(e, c, { v: quer, angulo, q, w = 1.25, curva, cruza = 0, soPe = false, peFora = false }) {
   const N = e.N, v = max(c.v, 0), mu = segura(c.molhado) * (c.cola || 1) * (e.grip || 1), mg = mu * G, u = max(hypot(c.v, c.vy), 6), V = hypot(v, c.vy), le = (a, s) => { const i = c.p.i + s / e.passo, f = floor(i), o = i - f, n = ((f % N) + N) % N; return mix(a[n], a[(n + 1) % N], o) }

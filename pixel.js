@@ -1,79 +1,107 @@
-// FILTRO DE PIXEL: desenha o jogo pequeno (uns 290 pontos de lado medio), troca cada cor pela mais parecida de uma paleta curta e contorna os carros. Vale por cima do 3D e do poster
+// hoje = o filtro de sempre, sem mudar uma linha (pixel0.js). As outras usam a mesma cena 3D, a mesma paleta e o mesmo contorno de carro.
 import { THREE } from './estudio.js'
-const { max, round, ceil, sqrt, cbrt, cos, PI } = Math
-
-// a paleta: rampas curtas, do escuro para o claro. A sombra e colorida, nunca preta, para tudo se ler numa olhada
-const PALETA = ['#14122a', '#26233f', '#3a3852', '#4f4e68', '#66667e', '#82849a', '#a2a5b8', '#c6cad8', '#e6e9ee', '#ffffff', // asfalto, sombra, prata
-  '#1b2f74', '#1f4cb0', '#2f6bd8', '#4f9bf0', '#86c6f8', '#bfe4f8', '#e2f4f6', // ceu, mar e carro azul
-  '#12403c', '#1f6a48', '#3a9450', '#6cbc48', '#a8dc58', '#dcf08c', // mato e mata
-  '#3c2434', '#6c3c34', '#a4583c', '#d4804c', '#f0b070', '#f8dcac', '#fff4d4', // terra, tronco e luz do fim de tarde
-  '#6e1430', '#b01c38', '#e23a34', '#f8683c', '#fc9c38', '#ffc820', '#ffe868', // carros, faixa amarela e placas
-  '#46786c', '#74a48c', '#a8ccb0', '#5c7cac', '#8cb0d4', '#4c3a48', '#8c7078', '#c0a49c', // o que esta longe, e os cinzas quentes
-  '#0f6a7c', '#28a0a4', '#7cd4c0'] // agua rasa e lanterna apagada
-// a do PIXEL 3D: rampas mais longas, todas com os mesmos degraus de claro e escuro, para a cor da cena nao pular de familia (laranja que virava vermelho, azul da noite que virava roxo, rastro vermelho que virava cinza)
-const PALETA3 = [
-  '#15151e', '#1d1d26', '#25252e', '#2e2e36', '#37373d', '#404046', '#4a4a4e', '#545457', '#5f5d5b', '#73716f', '#878683', '#9a9b9e', '#b2b4b9', '#cbced3', '#e6e8ec', '#ffffff', // asfalto e prata
-  '#0b0d21', '#131832', '#1c2746', '#26375a', '#354a70', '#455e86', '#5a769f', '#7491b9', '#92adcf', '#b3cae2', // ceu e pista a noite
-  '#2757b6', '#3372cd', '#4d8edc', '#70a9e4', '#95c3eb', '#bdddf2', // ceu de dia e carro azul
-  '#0d251b', '#193825', '#2d4b2b', '#456232', '#5e7937', '#7b9443', '#9bb054', '#c4cc76', // mato
-  '#0b1918', '#142826', '#233b38', '#35514c', // copas no escuro
-  '#191f2c', '#283040', '#3b4557', '#4f5c6f', '#67768a', // nuvem e pista entre o cinza e o azul
-  '#45655c', '#5d8073', '#799b8b', '#9db9a9', // mata distante
-  '#221815', '#362320', '#4f322b', '#6b4035', '#884f3d', '#a55f45', '#c17150', '#d68861', '#e2aa7e', '#ead0aa', '#f7eed5', // terra e tronco
-  '#4b262b', '#6a353a', '#89474b', '#a75b5d', '#c27777', // reflexo da lanterna no molhado
-  '#4e353a', '#69484e', '#825e63', '#9c7478', // o mesmo, sumindo
-  '#444e81', '#5a639f', '#737ab8', '#8d93cc', '#a8addb', // carro branco na lua
-  '#c3b8b0', '#ddd2c8', '#f2eae0', // branco quente
-  '#ac7b43', '#ca924c', '#e5b05d', // faixa amarela no escuro
-  '#2a1923', '#3f2835', '#543848', '#6e4d5c', // luz do freio na pista azulada
-  '#2b2136', '#3d324b', '#534663', // o mesmo, sumindo
-  '#54595d', '#676d70', '#7b8185', '#8f979a', '#a0a9ad', '#b6bfc5', '#ccd6dc', // mata e ceu na chuva
-  '#7c89a8', '#94a0c4', '#afbad8', '#cdd4e7', // sombra do carro branco
-  '#40101d', '#651725', '#8b1d26', '#ac2727', '#d02d27', '#ef3e31', '#f47062', // vermelhos
-  '#5b260f', '#7c3412', '#9f4312', '#be530d', '#de680f', '#f48815', '#fbb120', '#fcd443', '#fdf19d', // laranja e amarelo
-  '#0f505d', '#117780', '#3b9d9d', '#7ec7be', // agua
-  '#3b1a3d', '#5f2c5b', '#824376'] // roxos
-const MORNOS = ['#2b2723', '#3b352f', '#4e463d', '#645a4e', '#7e7262', '#9a8d7a'] // luz amarelada do farol no asfalto, so de noite: sem estes ela virava pintinha laranja; de dia eles deixavam a pista marrom
-const CEU = ['#a4c6e6', '#c0d3e7', '#d2deea', '#dde4ec', '#171d22', '#20272d', '#2b3338', '#384147', '#544e4c', '#6c6562', '#857d78', '#7e3f68', '#b0628f', '#d38db2' /* ipe rosa. Azul de hortensia aqui nao: tingia as nuvens de lilas */] // os tres ultimos: brilho do sol no asfalto, que virava pinta rosa. Antes deles, quatro: asfalto molhado, que caia no verde das copas. Os outros: entre o azul do ceu e a nuvem, so de dia: sem estes a beirada da nuvem caia no lilas do carro branco e virava um anel
-const TARDE = ['#3a3654', '#544a6c', '#6f5c80', '#8c6f8c', '#a98292', '#c4938f', '#dba488', '#eeb882', '#f8d29a', '#f29a5c', '#d97a50'] // ceu do fim de tarde, do roxo ao laranja
-const lin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
-const lab = (r, g, b) => { r = lin(r); g = lin(g); b = lin(b); const l = cbrt(.4122 * r + .5363 * g + .0515 * b), m = cbrt(.2119 * r + .6807 * g + .1074 * b), s = cbrt(.0883 * r + .2817 * g + .6300 * b); return [.2105 * l + .7936 * m - .0041 * s, 1.9780 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s] }
-function tabela(pal, vivo, wl, wc, n = 32) { // para cada cor possivel (32 x 32 x 32), a da paleta. Feita uma vez; o celular so consulta
-  const cores = pal.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), L = cores.map(c => lab(...c.map(v => v / 255))), D = new Uint8Array(n * n * n * 4); let o = 0
-  for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) { let [l, u, v] = lab(r / (n - 1), g / (n - 1), b / (n - 1)); l = l + .055 * (1 - cos(l * 2 * PI)) * (l < .5 ? .2 : .5); u *= vivo; v *= vivo // um fio mais claro e mais vivo que o 3D, como num console
-    let q = 0, menor = 9; for (let k = 0; k < L.length; k++) { const d = (L[k][0] - l) ** 2 * wl + (L[k][1] - u) ** 2 * wc + (L[k][2] - v) ** 2 * wc; if (d < menor) { menor = d; q = k } } D.set(cores[q], o); D[o + 3] = 255; o += 4 }
-  const t = new THREE.Data3DTexture(D, n, n, n); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t }
-
-const FILTRO = `precision highp sampler3D;layout(location=0) out vec4 o;uniform sampler2D a;uniform highp sampler2D z;uniform sampler3D t;uniform mat4 caixa[5];uniform int quantos;uniform vec2 plano;uniform float noit,grao,fino,contraste,vivo,forca;uniform vec3 fio,tinta,banho;uniform sampler2D halo;const float BAYER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
-float inv(ivec2 p){float d=texelFetch(z,p,0).r;return mix(1./plano.x,1./plano.y,d);} // um sobre a distancia: numa superficie plana ela cresce por igual, entao so a beirada das coisas da degrau
-bool carro(ivec2 p){vec4 v=vec4((vec2(p)+.5)/vec2(textureSize(a,0))*2.-1.,texelFetch(z,p,0).r*2.-1.,1.);for(int k=0;k<quantos;k++){vec4 q=caixa[k]*v;vec3 c=q.xyz/q.w;if(abs(c.x)<2.8&&abs(c.z)<1.16&&c.y>.08&&c.y<2.15)return true;}return false;} // este ponto esta dentro da caixa de algum carro?
-void main(){ivec2 p=ivec2(gl_FragCoord.xy),M=textureSize(a,0)-1;vec3 c=texelFetch(a,p,0).rgb;float i0=inv(p),fora=0.,leve=0.,clara=max(c.r,max(c.g,c.b));
- for(int k=0;k<4;k++){ivec2 v=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1),q=clamp(p+v,ivec2(0),M);float n=inv(q),e=(n+inv(clamp(p-v,ivec2(0),M))-2.*i0)/i0;if(e>.10&&n>.016){if(carro(q)&&!(e<.22&&carro(p))){vec3 cq=texelFetch(a,q,0).rgb,dq=abs(cq-c);if(!(min(min(cq.r,cq.g),cq.b)>.62&&max(dq.r,max(dq.g,dq.b))<.07))fora=max(fora,fino<.5?1.:mix(.22,1.,smoothstep(.024,.060,n))*(1.-noit*.85*smoothstep(.62,.90,clara)));} /* v81: longe (16 a 40 m) o traco afina, e de noite some onde o fundo e luz (facho, chama): la ele parecia adesivo *//* carro escondido na fumaca clara: os dois lados da beirada tem a mesma cor, entao nao ha o que contornar (o traco sobrava sozinho no branco) */else if(n>.03&&e>.5)leve=1.;}}
- float g=grao;if(fino>.5){vec3 s=c;float n=1.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;vec3 q=texelFetch(a,clamp(p+ivec2(x,y),ivec2(0),M),0).rgb,d=abs(q-c);float w=max(0.,1.-max(d.r,max(d.g,d.b))/.09);s+=q*w;n+=w;}c=s/n; // junta com os vizinhos parecidos: some o chuvisco da textura e a beirada fica
-  if(i0>.016&&carro(p)){g*=.4;ivec2 q=clamp(p+ivec2(0,1),ivec2(0),M);if(i0>.03&&inv(q)<i0*.93&&!carro(q))c+=fio*(1.-c);}} // no carro, menos trama e um fio de luz na borda de cima: ele nao some no escuro
- if(forca>.001){vec3 h=texture(halo,(vec2(p)+.5)/vec2(M+1)).rgb*forca;c=1.-(1.-min(c,1.))*(1.-min(h,1.));} // o brilho entra antes da paleta: o halo tambem vira pixel
- if(fino>.5){c*=banho;float l=dot(c,vec3(.3,.59,.11)),so=1.-smoothstep(.0,.55,l);c=clamp(mix(vec3(l),c,vivo),0.,1.);c=mix(c,c*c*(3.-2.*c),contraste)+tinta*so;} // ACABAMENTO: contraste em S e sombra colorida, conforme o clima
- c+=(BAYER[(p.y&3)*4+(p.x&3)]/15.-.5)*g;c=mix(c,c*.62,leve*.6); // trama 4 x 4: degraus finos no lugar do xadrez
- c=texture(t,(clamp(c,0.,1.)*31.+.5)/32.).rgb;o=vec4(mix(c,mix(vec3(.078,.070,.165),vec3(.055,.05,.12),fino),fora),1.);}`
-
-// BRILHO: so o que e muito claro (farol, lanterna, chama, faisca) vaza um pouco. Feito na metade do tamanho, antes da paleta, em tres passadas curtas
-const CLARO = `precision highp float;layout(location=0) out vec4 o;uniform sampler2D a;uniform highp sampler2D z;uniform float corte,noite;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*2,M=textureSize(a,0)-1;vec3 s=vec3(0.);for(int k=0;k<4;k++){ivec2 q=min(p+ivec2(k&1,k>>1),M);vec3 c=texelFetch(a,q,0).rgb;float m=max(c.r,max(c.g,c.b)),n=min(c.r,min(c.g,c.b)),cor=(m-n)/max(m,.01),w=smoothstep(corte,mix(1.,.93,noite),m)*mix(smoothstep(.35,.75,cor),mix(.45,1.,smoothstep(.10,.5,cor)),noite);if(texelFetch(z,q,0).r>=1.)w*=noite;s+=c*w*(1.+.9*smoothstep(.35,.8,cor));}o=vec4(s*.25,1.);}` // de dia, so o que tem cor propria (lanterna, chama): faixa branca, ceu e lataria clara nao vazam
+import { filtroPixel as deHoje, tabela, PALETA3, MORNOS, CEU, TARDE } from './pixel0.js'
+const { max, min, round, ceil, sqrt } = Math
+// pts = pontos de lado medio (raiz de largura x altura) em que o 3D e desenhado; sobe = quantos pontos do 3D viram um ponto da tela
+// Cada estilo lembra uma epoca. vista = ate onde a mata e desenhada (1 = 520 m, como no jogo): o bloco esconde o que passa disso
+export const OPCOES = {
+  hoje: { nome: 'Pixel clássico', era: 'o de sempre' },
+  ponto: { nome: '8 bits', era: 'poucas cores e pontinhos', pts: 400, ms: 0, vista: .55 },
+  forte: { nome: '16 bits', era: 'bloco grande, cor viva', pts: 290, junta: 2, ms: 0, vista: .6 },
+  trinta: { nome: '32 bits', era: 'cor granulada, sem contorno', pts: 350, ms: 0, vista: .6 },
+  tubo: { nome: 'Fliperama', era: 'linhas de tela de tubo', pts: 480, tubo: 1, ms: 0, vista: .7 },
+  traco: { nome: 'Desenho animado', era: 'contorno em volta de tudo', pts: 480, ms: 0, vista: .6 },
+  limpo: { nome: '128 bits', era: 'imagem macia, sem bloco', macio: 1, pts: 580, ms: 0, vista: .75 },
+  longe: { nome: 'Pixel moderno', era: 'carro em bloco, paisagem fina', pts: 580, ms: 0, vista: .7 },
+}
+// a paleta do pontilhado: 47 cores tiradas da paleta de hoje, para o jogo continuar com a mesma cor
+const CURTA = ['#15151e', '#2e2e36', '#4a4a4e', '#5f5d5b', '#878683', '#b2b4b9', '#e6e8ec', '#ffffff', '#2757b6', '#4d8edc', '#70a9e4', '#95c3eb', '#c0d3e7', '#dde4ec', '#0d251b', '#2d4b2b', '#5e7937', '#9bb054', '#c4cc76', '#45655c', '#799b8b', '#9db9a9', '#221815', '#4f322b', '#884f3d', '#c17150', '#e2aa7e', '#f7eed5', '#283040', '#4f5c6f', '#40101d', '#8b1d26', '#d02d27', '#f47062', '#9f4312', '#f48815', '#fcd443', '#117780', '#7ec7be', '#e3d2a0', '#cdb987', '#a08d5c', '#54614a', '#7b8762', '#a9b28f'], CURTAS = { 1: ['#b0628f', '#d38db2', '#8d93cc'], 2: ['#0b0d21', '#1c2746', '#354a70', '#5a769f', '#92adcf'], 3: TARDE }
+const AREIA = ['#f0e2b4', '#e3d2a0', '#cdb987', '#b9a570', '#a08d5c', '#857548', '#d3c7a6', '#b7ab8c', '#998e74', '#7a715c', '#9a9150', '#3e4b3a', '#54614a', '#6f7c60', '#8d9a7e', '#a9b49a', '#66724e', '#7b8762', '#929d78', '#a9b28f', '#70775f', '#868c74', '#9ea38b']
+const V0 = 'void main(){gl_Position=vec4(position,1.);}'
+const COMUM = `precision highp float;precision highp int;precision highp sampler3D;layout(location=0) out vec4 o;uniform sampler2D a,halo;uniform highp sampler2D z;uniform sampler3D t;uniform mat4 caixa[7];uniform vec4 ret[7],todos;uniform int quantos;uniform vec2 plano,sai;uniform float noit,cor,contraste,vivo,forca,grao;uniform vec3 fio,tinta,banho;
+const float B4[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+ivec2 M(){return textureSize(a,0)-1;}ivec2 pr(ivec2 p){return clamp(p,ivec2(0),M());}
+float bay(ivec2 p){return B4[(p.y&3)*4+(p.x&3)]/15.-.5;}
+float bay8(ivec2 p){return (B4[(p.y&3)*4+(p.x&3)]+B4[((p.y>>2)&1)*8+((p.x>>2)&1)*2+0]*.25)/16.-.48;}
+float inv(ivec2 p){return mix(1./plano.x,1./plano.y,texelFetch(z,pr(p),0).r);}
+bool perto_(ivec2 p,int e){vec2 q=vec2(p);float f=float(e);return q.x>=todos.x-f&&q.y>=todos.y-f&&q.x<=todos.z+f&&q.y<=todos.w+f;}
+int qual(ivec2 p){p=pr(p);if(!perto_(p,0))return -1;vec2 w=vec2(p);vec4 v=vec4((vec2(p)+.5)/vec2(textureSize(a,0))*2.-1.,texelFetch(z,p,0).r*2.-1.,1.);for(int k=0;k<quantos;k++){if(w.x<ret[k].x||w.y<ret[k].y||w.x>ret[k].z||w.y>ret[k].w)continue;vec4 q=caixa[k]*v;vec3 c=q.xyz/q.w;if(abs(c.x)<2.8&&abs(c.z)<1.16&&c.y>.08&&c.y<2.15)return k;}return -1;}
+bool carro(ivec2 p){return qual(p)>=0;}
+// contorno dos carros, a mesma conta de hoje; e = passo em pontos (traco de mais de um ponto quando a tela e fina)
+float contorno(ivec2 p,vec3 c,int e_){if(!perto_(p,e_+1))return 0.;float i0=inv(p),fora=0.,clara=max(c.r,max(c.g,c.b));for(int k=0;k<4;k++){ivec2 v=(k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1))*e_,q=pr(p+v);float n=inv(q),e=(n+inv(p-v)-2.*i0)/i0;if(e>.10&&n>.016&&carro(q)&&!(e<.22&&carro(p))){vec3 cq=texelFetch(a,q,0).rgb,dq=abs(cq-c);if(!(min(min(cq.r,cq.g),cq.b)>.62&&max(dq.r,max(dq.g,dq.b))<.07))fora=max(fora,mix(.22,1.,smoothstep(.024,.060,n))*(1.-noit*.85*smoothstep(.62,.90,clara)));}}return fora;}
+vec3 alisa(ivec2 p,vec3 c,float lim){vec3 mi=vec3(9.),ma=vec3(-9.);bool sol_=texelFetch(z,p,0).r>=1.;if(!sol_){for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;vec3 q=texelFetch(a,pr(p+ivec2(x,y)),0).rgb;mi=min(mi,q);ma=max(ma,q);}c=clamp(c,mi,ma);}vec3 s=c;float n=1.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;vec3 q=texelFetch(a,pr(p+ivec2(x,y)),0).rgb,d=abs(q-c);float w=max(0.,1.-max(d.r,max(d.g,d.b))/lim);s+=q*w;n+=w;}return s/n;}
+vec3 brilha(vec3 c,vec2 u){if(forca>.001){vec3 h=texture(halo,u).rgb*forca;c=1.-(1.-min(c,1.))*(1.-min(h,1.));}return c;}
+vec3 acaba(vec3 c){c*=banho;float l=dot(c,vec3(.3,.59,.11)),so=1.-smoothstep(.0,.55,l);c=clamp(mix(vec3(l),c,vivo),0.,1.);return mix(c,c*c*(3.-2.*c),contraste)+tinta*so;}
+vec3 paleta(vec3 c){c=clamp(c,0.,1.);vec3 q=texture(t,(c*31.+.5)/32.).rgb;float s=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));return mix(q,mix(vec3(dot(q,vec3(.3,.59,.11))),q,.15),1.-smoothstep(.035,.095,s));} // cor quase cinza continua cinza: sem isto a sombra ganhava aneis vermelhos e a nuvem de chuva ficava lilas
+vec3 paletaMacia(vec3 c){return mix(c,paleta(c),.5);}
+const vec3 TINTA=vec3(.055,.05,.12);
+vec3 fioDeLuz(ivec2 p,vec3 c,int e_){if(!perto_(p,1))return c;float i0=inv(p);if(i0>.03&&carro(p)){ivec2 q=pr(p+ivec2(0,e_));if(inv(q)<i0*.93&&!carro(q))c+=fio*(1.-c);}return c;}
+`
+const F = {
+  // 32 bits: nenhuma paleta nem contorno. A cor cai em poucos degraus por canal, com a trama de 4x4 pontos aparecendo no ceu, na sombra e na lataria
+  trinta: `void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=alisa(p,texelFetch(a,p,0).rgb,.03);c=acaba(brilha(c,(vec2(p)+.5)/vec2(M()+1)));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.9)*vec3(1.,.985,.95);const float N=17.;c=floor(c*N+.5+bay(p)*.96)/N;o=vec4(c,1.);}`,
+  // 2. o bloco e do tamanho de hoje, mas cada um nasce de 9 pontos e pesa mais o que e diferente da media: o detalhe pequeno ganha do fundo
+  forte: `void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec3 m=vec3(0.),b=vec3(0.);const int J=2;ivec2 p=P*J;for(int y=0;y<J;y++)for(int x=0;x<J;x++)b+=texelFetch(a,pr(p+ivec2(x,y)),0).rgb;b/=4.;vec3 g=vec3(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)g+=texelFetch(a,pr(p+ivec2(x,y)*J),0).rgb;g=mix(b,g/9.,.5);
+ vec3 s=vec3(0.);float n=0.;for(int y=0;y<J;y++)for(int x=0;x<J;x++){vec3 c=texelFetch(a,pr(p+ivec2(x,y)),0).rgb,d=c-g;float w=.015+pow(length(d)+max(0.,dot(d,vec3(.3,.59,.11)))*.4,1.6);s+=c*w;n+=w;}vec3 c=s/n;c=mix(b,c,.9);
+ ivec2 q=p;float f=contorno(q,c,J);bool k=inv(q)>.016&&carro(q);if(k)c=mix(c,b,.6);c=fioDeLuz(q,c,J);c=acaba(brilha(c,(vec2(q)+.5)/vec2(M()+1)));{float s_=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+cor*smoothstep(.12,.3,s_));}c=paleta(c);o=vec4(mix(c,TINTA,f),1.);}`,
+  // 3. perto o bloco e grande, quase o de hoje; de 20 m em diante cai pela metade. O detalhe some e longe: la o pixel afina. Custa o mesmo que o fino
+  longe: `void main(){ivec2 p=ivec2(gl_FragCoord.xy),b=(p>>1)<<1;float d=max(max(inv(b),inv(b+1)),max(inv(b+ivec2(1,0)),inv(b+ivec2(0,1))));bool perto=d>1./20.;ivec2 q=perto?b:p;int n=perto?2:1;vec3 c=perto?(texelFetch(a,pr(b),0).rgb+texelFetch(a,pr(b+1),0).rgb+texelFetch(a,pr(b+ivec2(1,0)),0).rgb+texelFetch(a,pr(b+ivec2(0,1)),0).rgb)*.25:alisa(p,texelFetch(a,p,0).rgb,.05);float f=contorno(q,c,n);c=fioDeLuz(q,c,n);c=acaba(brilha(c,(vec2(q)+.5)/vec2(M()+1)));c=paleta(c+bay(p/n)*grao*(perto?1.:.8));o=vec4(mix(c,TINTA,f),1.);}`,
+  // 4. poucas cores e pontinhos trancados fazendo as cores do meio, em tela fina
+  ponto: `void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=texelFetch(a,p,0).rgb;float f=contorno(p,c,1);c=alisa(p,c,.04);bool k=inv(p)>.016&&carro(p);c=fioDeLuz(p,c,1);c=acaba(brilha(c,(vec2(p)+.5)/vec2(M()+1)));c=paleta(c+bay(p)*(k?.05:.125));o=vec4(mix(c,TINTA,f),1.);}`,
+  // 5. pixel art desenhada: luz em degraus, linha escura de um ponto em volta de tudo que se destaca, fio claro nas quinas
+  traco: `float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
+float salto(ivec2 p){float i0=inv(p),m=0.;for(int k=0;k<4;k++){ivec2 v=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1);float n=inv(p+v);float e=(n+inv(p-v)-2.*i0)/i0;if(n>.012)m=max(m,e*smoothstep(.012,.024,n));}return m;}
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=texelFetch(a,p,0).rgb;float f=contorno(p,c,1);c=alisa(p,c,.05);bool k=inv(p)>.016&&carro(p);c=fioDeLuz(p,c,1);c=acaba(brilha(c,(vec2(p)+.5)/vec2(M()+1)));
+ float s=salto(p),i0=inv(p);int viz=0;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)if((x!=0||y!=0)&&salto(p+ivec2(x,y))>.25)viz++;float linha=k?0.:smoothstep(.30,.60,s)*(viz>5?0.:viz>4?.4:1.);
+ float quina=0.;if(!k&&i0>.006){float u=inv(p+ivec2(0,1));if((i0-u)/i0>.18&&inv(p-ivec2(0,1))>i0*.93)quina=1.;}
+ bool ceu=texelFetch(z,p,0).r>=1.;float l=lum(c),N=15.,q=(floor(l*N+bay(p)*.25)+.5)/N;c*=mix(1.,clamp(q/max(l,.02),.7,1.35),ceu?0.:.8);c+=quina*.10*(1.-c)*(1.-noit*.5);c=mix(c,c*vec3(.36,.36,.48),linha*.9);c=paleta(c);o=vec4(mix(c,TINTA,f),1.);}`,
+  // 8. a cor e o contorno do pixel numa imagem limpa; o pixel fica no painel e nas letras
+  limpo: `void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=texelFetch(a,p,0).rgb;float f=contorno(p,c,1);{vec3 N=texelFetch(a,pr(p+ivec2(0,1)),0).rgb,S_=texelFetch(a,pr(p-ivec2(0,1)),0).rgb,E=texelFetch(a,pr(p+ivec2(1,0)),0).rgb,W_=texelFetch(a,pr(p-ivec2(1,0)),0).rgb,q=(N+S_+E+W_)*.25;const vec3 Y=vec3(.3,.59,.11);float lc=dot(c,Y),ln=dot(N,Y),ls=dot(S_,Y),le=dot(E,Y),lw=dot(W_,Y),mi=min(lc,min(min(ln,ls),min(le,lw))),ma=max(lc,max(max(ln,ls),max(le,lw)));c=mix(c,q,.55*smoothstep(.05,.22,ma-mi));} /* borda macia, como num video de TV */c=acaba(brilha(c,(vec2(p)+.5)/vec2(M()+1)));o=vec4(mix(c,TINTA,f*.55),1.);}`,
+}
+// 7. tela de fliperama: cada linha do jogo e um feixe de luz, mais gordo onde e claro, com um fio de mascara colorida
+const TUBO1 = `void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=texelFetch(a,p,0).rgb;float f=contorno(p,c,1);o=vec4(mix(acaba(brilha(c,(vec2(p)+.5)/vec2(M()+1))),TINTA,f*.9),1.);}`
+const TUBO2 = `precision highp float;layout(location=0) out vec4 o;uniform sampler2D a;uniform vec2 sai;void main(){vec2 S=vec2(textureSize(a,0)),u=gl_FragCoord.xy/sai;float y=u.y*S.y,l=floor(y),d=y-l-.5;vec3 c=texture(a,vec2(u.x,(l+.5)/S.y)).rgb;float cl=dot(c,vec3(.3,.59,.11)),k=1.-(1.-.55*cl)*.34*smoothstep(.0,.5,abs(d))*2.*step(.0,-d);c*=k*1.2;int m=int(gl_FragCoord.x)%3;c*=m==0?vec3(1.06,.96,.96):m==1?vec3(.96,1.06,.96):vec3(.96,.96,1.06);vec2 v=u*2.-1.;o=vec4(c*(1.-.05*dot(v,v)),1.);}` // so uma leitura por ponto: a conta pesada ja foi feita na tela pequena
+const CLARO = `precision highp float;layout(location=0) out vec4 o;uniform sampler2D a;uniform highp sampler2D z;uniform float corte,noite;uniform vec2 esc;void main(){ivec2 M=textureSize(a,0)-1;vec3 s=vec3(0.);for(int k=0;k<4;k++){ivec2 q=min(ivec2((gl_FragCoord.xy-.5+vec2(k&1,k>>1)*.5+.25)*esc),M);vec3 c=texelFetch(a,q,0).rgb;float m=max(c.r,max(c.g,c.b)),n=min(c.r,min(c.g,c.b)),cor=(m-n)/max(m,.01),w=smoothstep(corte,mix(1.,.93,noite),m)*mix(smoothstep(.35,.75,cor),mix(.45,1.,smoothstep(.10,.5,cor)),noite);if(texelFetch(z,q,0).r>=1.)w*=noite;s+=c*w*(1.+.9*smoothstep(.35,.8,cor));}o=vec4(s*.25,1.);}`
 const BORRA = `precision highp float;layout(location=0) out vec4 o;uniform sampler2D a;uniform vec2 rumo;void main(){vec2 u=gl_FragCoord.xy/vec2(textureSize(a,0));vec3 s=texture(a,u).rgb*.2270;s+=(texture(a,u+rumo*1.3846).rgb+texture(a,u-rumo*1.3846).rgb)*.3162+(texture(a,u+rumo*3.2308).rgb+texture(a,u-rumo*3.2308).rgb)*.0703;o=vec4(s,1.);}`
+let escolha = null; try { escolha = localStorage.getItem('serra-pixel-opcao') } catch { } if (!OPCOES[escolha]) escolha = 'hoje'
+let vivoAgora = null; export const opcaoPixel = () => escolha; export function trocaPixel(k) { if (!OPCOES[k]) return; escolha = k; vivoAgora?.folgado(); try { localStorage.setItem('serra-pixel-opcao', k) } catch { } vivoAgora?.refaz(); globalThis.dispatchEvent?.(new Event('estilo-pixel')) }
+globalThis.__pixel = { OPCOES, opcao: opcaoPixel, troca: trocaPixel }
 export function filtroPixel(R) {
-  const U = { a: { value: null }, z: { value: null }, t: { value: null }, caixa: { value: Array.from({ length: 5 }, () => new THREE.Matrix4()) }, quantos: { value: 0 }, noit: { value: 0 }, plano: { value: new THREE.Vector2(1, 1) }, grao: { value: .032 }, fino: { value: 0 }, fio: { value: new THREE.Vector3() }, halo: { value: null }, forca: { value: 0 }, contraste: { value: 0 }, vivo: { value: 1 }, tinta: { value: [0, 0, 0] }, banho: { value: [1, 1, 1] } }, T = []
-  const passo = (f, u) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: 'void main(){gl_Position=vec4(position,1.);}', fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false }), UC = { a: U.a, z: U.z, corte: { value: .8 }, noite: { value: 0 } }, UB = { a: { value: null }, rumo: { value: new THREE.Vector2() } }, claro = passo(CLARO, UC), borra = passo(BORRA, UB); let H1 = null, H2 = null
-  const tela = new THREE.Scene(), olho = new THREE.Camera(), tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: 'void main(){gl_Position=vec4(position,1.);}', fragmentShader: FILTRO, depthTest: false, depthWrite: false, toneMapped: false })); tri.frustumCulled = false; tela.add(tri); const final = tri.material, roda = (m, onde) => { tri.material = m; R.setRenderTarget(onde); R.render(tela, olho) }
-  let alvo = null; const V = new THREE.Matrix4()
-  return {
-    tamanho(w, h, cam) { const px = max(2, round(sqrt(w * h) / 290)), c = ceil(w / px), l = ceil(h / px), t = R.domElement; R.setPixelRatio(1); R.setSize(c, l, false); t.style.cssText = `width:${c * px}px;height:${l * px}px;image-rendering:pixelated`; cam.aspect = c / l
-      if (alvo?.width === c && alvo.height === l) return; alvo?.dispose(); alvo = new THREE.WebGLRenderTarget(c, l, { samples: 4, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); alvo.texture.internalFormat = 'RGBA8'; alvo.isXRRenderTarget = true // a folha recebe a cor ja pronta, igual a da tela
-      alvo.depthTexture = new THREE.DepthTexture(c, l, THREE.UnsignedIntType); U.a.value = alvo.texture; U.z.value = alvo.depthTexture; H1?.dispose(); H2?.dispose(); [H1, H2] = [0, 1].map(() => new THREE.WebGLRenderTarget(ceil(c / 2), ceil(l / 2), { depthBuffer: false, generateMipmaps: false })); U.halo.value = H1.texture },
-    // v = esta sobre o 3D (paleta longa e imagem limpa); no colorido fica como sempre foi. noite 0..1: a cor do fio de luz
-    modo(v, noite, look, tarde = 0) { if (look) { U.contraste.value = look.contraste; U.vivo.value = look.vivo; U.tinta.value = look.tinta; U.banho.value = look.banho; [U.forca.value, UC.corte.value] = look.brilho; UC.noite.value = noite } U.noit.value = noite; const q = v ? noite > .5 ? 2 : tarde > .12 ? 3 : 1 : 0; T[q] ||= v ? tabela(q === 3 ? [...PALETA3, ...CEU.slice(0, -3) /* sem o rosa do ipe: ele tomava o ceu da tarde */, ...TARDE] : q > 1 ? [...PALETA3, ...MORNOS] : [...PALETA3, ...CEU], q === 2 ? 1.2 : 1.35, 1.1, 2.8) /* de noite menos vivo: o luar ja pinta tudo de azul */ : tabela(PALETA, 1.22, 1.1, 2.6); U.t.value = T[q]; U.fino.value = +v; U.grao.value = v ? .016 : .024; U.fio.value.set(1 - .38 * noite, .97 - .23 * noite, .9 + .1 * noite).multiplyScalar(.22) },
-    // carros: o grupo de cada um. A conta leva um ponto da tela para dentro do carro: ali o contorno e forte
-    desenha(cena, cam, carros) { R.setRenderTarget(alvo); R.render(cena, cam); V.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); U.plano.value.set(cam.near, cam.far); let k = 0; for (const g of carros) if (g.visible && k < 5) U.caixa.value[k++].copy(g.matrixWorld).invert().multiply(V); U.quantos.value = k
+  const velho = deHoje(R), T = {}, mats = {}, u4 = n => ({ value: Array.from({ length: n }, () => new THREE.Matrix4()) }), v0 = v => ({ value: v })
+  const U = { a: v0(null), z: v0(null), t: v0(null), halo: v0(null), caixa: u4(7), ret: { value: Array.from({ length: 7 }, () => new THREE.Vector4()) }, todos: v0(new THREE.Vector4(1, 1, 0, 0)), quantos: v0(0), plano: v0(new THREE.Vector2(1, 1)), sai: v0(new THREE.Vector2(1, 1)), noit: v0(0), cor: v0(0), contraste: v0(0), vivo: v0(1), forca: v0(0), grao: v0(.016), fio: v0(new THREE.Vector3()), tinta: v0([0, 0, 0]), banho: v0([1, 1, 1]) }
+  const passo = (f, u) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: V0, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false })
+  const UC = { a: U.a, z: U.z, corte: v0(.8), noite: v0(0), esc: v0(new THREE.Vector2(1, 1)) }, UB = { a: v0(null), rumo: v0(new THREE.Vector2()) }, claro = passo(CLARO, UC), borra = passo(BORRA, UB)
+  const tela = new THREE.Scene(), olho = new THREE.Camera(), tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), claro); tri.frustumCulled = false; tela.add(tri); const roda = (m, onde) => { tri.material = m; R.setRenderTarget(onde); R.render(tela, olho) }, V = new THREE.Matrix4()
+  const U2 = { a: v0(null), sai: U.sai }, tubo2 = passo(TUBO2, U2), P4 = new THREE.Vector4(), VPc = new THREE.Matrix4(), VPv = new THREE.Matrix4(); let G1 = null, alvo = null, H1 = null, H2 = null, W = 0, H = 0, C = null, estado = [true, 0, null, 0]
+  const novo = () => escolha !== 'hoje'
+  const solta = () => { alvo?.dispose(); H1?.dispose(); H2?.dispose(); G1?.dispose(); alvo = H1 = H2 = G1 = null }
+  // o retangulo da tela onde cada carro esta (so ali se procura contorno)
+  const cerca = (g, k) => { const q = U.ret.value[k], w = alvo.width, h = alvo.height; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; VPc.multiplyMatrices(VPv, g.matrixWorld); for (let i = 0; i < 8; i++) { P4.set(i & 1 ? 2.8 : -2.8, i & 2 ? 2.15 : .08, i & 4 ? 1.16 : -1.16, 1).applyMatrix4(VPc); if (P4.w < .05) { q.set(0, 0, w, h); return } const x = (P4.x / P4.w * .5 + .5) * w, y = (P4.y / P4.w * .5 + .5) * h; x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y) } q.set(x0 - 2, y0 - 2, x1 + 2, y1 + 2) }
+  const junta = n => { const T = U.todos.value.set(1e9, 1e9, -1e9, -1e9); for (let k = 0; k < n; k++) { const q = U.ret.value[k]; T.set(min(T.x, q.x), min(T.y, q.y), max(T.z, q.z), max(T.w, q.w)) } }
+  // a mata alem da vista do estilo nao e desenhada (mundo.js decide de novo a cada quadro, entao nada precisa ser desfeito)
+  let mata = null; const aparaMata = (cena, cam) => { const v = OPCOES[escolha].vista || 1; if (v >= 1) return; if (!mata || !mata.parent) { mata = null; cena.traverse(o => { if (!mata && o.visible && o.userData.escolhe && o.children[0]?.userData.tipo) mata = o }) } if (mata) for (const m of mata.children) if (m.visible && m.userData.r > 0 && m.userData.c.distanceTo(cam.position) - m.userData.r > 520 * v) m.visible = false }
+  // aparelho sofrendo (menos de uns 48 quadros por segundo durante 1,5 s): o desenho encolhe um degrau, no maximo dois. Nao volta sozinho, para a imagem nao ficar mudando
+  let folga = 0, medio = 16, antes = 0, desde = 0; const respira = () => { if (globalThis.__manual) return; const n = performance.now(), d = n - antes; antes = n; if (d > 200) { desde = n; return } medio += (d - medio) * .06; if (medio < 21) desde = n; else if (folga < 2 && n - desde > 1500) { folga++; medio = 16; desde = n + 1500; F_.refaz() } }
+  const F_ = {
+    get folga() { return folga }, folgado() { folga = 0; medio = 16; desde = performance.now() + 1500 }, refaz() { if (!C) return; F_.tamanho(W, H, C); C.updateProjectionMatrix() },
+    tamanho(w, h, cam) { W = w; H = h; C = cam; vivoAgora = F_; const t = R.domElement; if (!novo()) { solta(); return velho.tamanho(w, h, cam) } velho.solta()
+      const O = OPCOES[escolha], dpr = min(devicePixelRatio || 1, 3), px0 = sqrt(w * h) * dpr / (O.pts * [1, .82, .68][folga]), px = max(1, O.macio ? px0 : (dpr >= 2 ? ceil : round)(px0 - .02)) // um bloco = px pontos de verdade da tela, sempre inteiro; no 128 bits, que nao tem bloco, a imagem estica macia
+      let c = ceil(w * dpr / px), l = ceil(h * dpr / px), sc = c, sl = l, P = px; const J = O.junta || 1
+      if (O.tubo) { const f = max(2, 2 * round(h * dpr / 288 / 2)); P = f / 2; l = ceil(h * dpr / f); c = ceil(w * dpr / f * 1.5); sc = ceil(w * dpr / P); sl = l * 2 } // cada linha do tubo = uma fila clara e uma escura
+      R.setPixelRatio(1); R.setSize(sc, sl, false); t.style.cssText = `width:${sc * P / dpr}px;height:${sl * P / dpr}px;image-rendering:${O.macio || P === 1 ? 'auto' : 'pixelated'}`; cam.aspect = sc / sl; U.sai.value.set(sc, sl)
+      c *= J; l *= J
+      solta(); if (O.tubo) { G1 = new THREE.WebGLRenderTarget(c, l, { depthBuffer: false, generateMipmaps: false }); U2.a.value = G1.texture }
+      alvo = new THREE.WebGLRenderTarget(c, l, { samples: O.ms, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); alvo.texture.internalFormat = 'RGBA8'; alvo.isXRRenderTarget = true
+      alvo.depthTexture = new THREE.DepthTexture(c, l, THREE.UnsignedIntType); U.a.value = alvo.texture; U.z.value = alvo.depthTexture
+      const hw = ceil(c * 145 / sqrt(c * l)), hh = ceil(l * 145 / sqrt(c * l)); [H1, H2] = [0, 1].map(() => new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false, generateMipmaps: false })); U.halo.value = H1.texture; UC.esc.value.set(c / hw, l / hh) },
+    modo(v, noite, look, tarde = 0) { estado = [v, noite, look, tarde]; if (!novo()) return velho.modo(v, noite, look, tarde)
+      if (look) { U.contraste.value = look.contraste; U.vivo.value = look.vivo; U.tinta.value = look.tinta; U.banho.value = look.banho;[U.forca.value, UC.corte.value] = look.brilho; UC.noite.value = noite } U.noit.value = noite; U.cor.value = .28 * (1 - noite) * (tarde > .12 ? .15 : 1) // a cor viva do 16 bits e so de dia: de noite e no fim de tarde ela estourava o azul e o salmao
+      const q = noite > .5 ? 2 : tarde > .12 ? 3 : 1, k = (escolha === 'ponto' ? 'p' : '') + q; T[k] ||= escolha === 'ponto' ? tabela([...CURTA, ...CURTAS[q]], q === 2 ? 1.2 : 1.35, 1.1, 2.8) : tabela(q === 3 ? [...PALETA3, ...CEU.slice(0, -3), ...TARDE, ...AREIA] : q > 1 ? [...PALETA3, ...MORNOS] : [...PALETA3, ...CEU, ...AREIA], q === 2 ? 1.2 : 1.35, 1.1, 2.8); U.t.value = T[k]
+      U.fio.value.set(1 - .38 * noite, .97 - .23 * noite, .9 + .1 * noite).multiplyScalar(.22) },
+    desenha(cena, cam, carros, destino = null) { if (!novo()) return velho.desenha(cena, cam, carros, destino); respira(); aparaMata(cena, cam); R.setRenderTarget(alvo); R.render(cena, cam); V.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); VPv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.plano.value.set(cam.near, cam.far); let k = 0; for (const g of carros) if (g.visible && k < 7) { U.caixa.value[k].copy(g.matrixWorld).invert().multiply(V); cerca(g, k++) } U.quantos.value = k; junta(k)
       if (U.forca.value > .001) { roda(claro, H1); const w = H1.width, h = H1.height; UB.a.value = H1.texture; UB.rumo.value.set(1 / w, 0); roda(borra, H2); UB.a.value = H2.texture; UB.rumo.value.set(0, 1 / h); roda(borra, H1) }
-      roda(final, null) },
-    // a troca de tabela no meio da corrida nao pode travar a imagem: todas sao feitas antes da largada
-    prepara(v) { if (v) { this.modo(v, 1); this.modo(v, 0, null, 1) } this.modo(v, 0) },
-    solta() { alvo?.dispose(); H1?.dispose(); H2?.dispose(); alvo = H1 = H2 = null; R.domElement.style.cssText = '' } } }
+      const M = mats[escolha] ||= passo(COMUM + (escolha === 'tubo' ? TUBO1 : F[escolha]), U); if (escolha === 'tubo') { roda(M, G1); roda(tubo2, destino) } else roda(M, destino) },
+    prepara(v) { velho.prepara(v); if (novo() && v) { this.modo(v, 1); this.modo(v, 0, null, 1); this.modo(v, 0) } },
+    solta() { velho.solta(); solta(); vivoAgora = null; R.domElement.style.cssText = '' } }
+  return F_
+}
