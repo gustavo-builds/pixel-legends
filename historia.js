@@ -10,4 +10,4 @@ export function novaHistoria(n) {
   const H = HISTORIAS[(n % HISTORIAS.length + HISTORIAS.length) % HISTORIAS.length]; let k = -1
   return { nome: H.nome, usa: H.passos.map(p => p[1]), anda(parte) { let j = k; while (j + 1 < H.passos.length && parte >= H.passos[j + 1][0]) j++; if (j === k) return null; k = j; const [, c, seg] = H.passos[k]; return { ...Object.fromEntries(CAMPOS.map(q => [q, !!c[q]])), seg } } } }
 // o botao da garagem passa por estes, nesta ordem
-export const CLIMAS = { muda: 'Clima muda', sol: 'Sol', tarde: 'Fim de tarde', noite: 'Noite', chuva: 'Chuva' }
+export const CLIMAS = { muda: 'Muda na corrida', sol: 'Dia', tarde: 'Fim de tarde', noite: 'Noite', chuva: 'Dia com chuva', 'tarde+chuva': 'Fim de tarde com chuva', 'noite+chuva': 'Noite com chuva' }

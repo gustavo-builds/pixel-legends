@@ -15,3 +15,5 @@ for (const id of ['visual', 'visual-garagem']) { const onde = document.getElemen
 // a tecla de trocar visual e o botao do painel ainda alternam Real e Pixel: o nome acompanha
 const olha = new MutationObserver(mostra); for (const b of document.querySelectorAll('#visual button[data-id]')) olha.observe(b, { attributes: true, attributeFilter: ['aria-pressed'] })
 addEventListener('estilo-pixel', mostra); mostra()
+// para a tela inicial (menu.js): a mesma lista, com o nome e a epoca de cada um
+export const visuais = { lista: L, atual, poe, sobre: k => k === 'real' ? { nome: 'Real', era: 'sem pixel' } : OPCOES[k] }

@@ -4,6 +4,7 @@ import { THREE } from './estudio.js'
 import { malhaCivil, pinturas } from './civis.js'
 import { naPista, altoDaPista, aperto } from './estrada.js'
 import { encosta } from './parceiros.js'
+import { empurraDeLado } from './fisica-nova.js'
 import { CLIMA } from './mundo.js'
 const { abs, min, max, sin, cos, atan2, hypot, exp, floor, round, sqrt, random, PI } = Math
 
@@ -125,7 +126,7 @@ export function novoTrafego(e, modelos) {
   const toca = (o, t, dt, bateu) => { const a = o.c, b = t.c; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > (4 + t.meio + (o.trafego ? o.meio : 0)) ** 2 || a.voa && a.alto > 1.4) return
     const cv = cos(b.h) * b.v - sin(b.h) * b.vy, cz = sin(b.h) * b.v + cos(b.h) * b.vy, av = cos(a.h) * a.v - sin(a.h) * a.vy, az = sin(a.h) * a.v + cos(a.h) * a.vy; ANTES.r = b.r; ANTES.vy = a.vy; ANTES.v = a.v; PAR[0] = o; PAR[1] = t; if (!(encosta(e, PAR, dt) > 0)) return
     if (!o.trafego) a.vy = max(ANTES.vy - 3.5, min(ANTES.vy + 3.5, a.vy)) // quem bate perde velocidade, mas nao e arremessado para a mureta
-    if (!o.trafego && ANTES.v > 12 && a.v < ANTES.v * .16) { a.v = ANTES.v * .16; a.vy += (a.p.q > b.p.q ? 1 : -1) * 3.5 * (cos(a.h) * a.p.tx + sin(a.h) * a.p.tz > 0 ? 1 : -1) } // de frente com onibus ou bau: quase para, mas nao volta para tras; escorrega para o lado livre e segue
+    if (!o.trafego && ANTES.v > 12 && a.v < ANTES.v * .16) { a.v = ANTES.v * .16; const foge = (a.p.q > b.p.q ? 1 : -1) * 3.5 * (cos(a.h) * a.p.tx + sin(a.h) * a.p.tz > 0 ? 1 : -1); if (a.nova) empurraDeLado(a, foge); else a.vy += foge } // de frente com onibus ou bau: quase para, mas nao volta para tras; escorrega para o lado livre e segue
     const dv = hypot(cos(b.h) * b.v - sin(b.h) * b.vy - cv, sin(b.h) * b.v + cos(b.h) * b.vy - cz); naPista(e, b.x, b.z, b.p.i, b.p); if (dv < .8) { if (!(t.solto > 0)) b.r = ANTES.r; if (dv > .05 && !(t.solto > 0) && !t.parado) { t.q = b.p.q } return } // encostadinha: so empurra
     const lado = b.p.q - a.p.q, s = abs(lado) > .3 ? Math.sign(lado) : Math.sign(b.p.q) || 1; b.r = ANTES.r; joga(t, dv, s)
     if (o.trafego) { const dw = hypot(cos(a.h) * a.v - sin(a.h) * a.vy - av, sin(a.h) * a.v + cos(a.h) * a.vy - az); if (dw > .8) joga(o, dw, -s) } else t.foi = dv > 3 ? o : t.foi

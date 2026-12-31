@@ -5,7 +5,7 @@ const { max, min, round, ceil, sqrt } = Math
 // pts = pontos de lado medio (raiz de largura x altura) em que o 3D e desenhado; sobe = quantos pontos do 3D viram um ponto da tela
 // Cada estilo lembra uma epoca. vista = ate onde a mata e desenhada (1 = 520 m, como no jogo): o bloco esconde o que passa disso
 export const OPCOES = {
-  hoje: { nome: 'Pixel clássico', era: 'o de sempre' },
+  hoje: { nome: 'Pixel clássico', era: 'cor forte e contorno' },
   ponto: { nome: '8 bits', era: 'poucas cores e pontinhos', pts: 400, ms: 0, vista: .55 },
   forte: { nome: '16 bits', era: 'bloco grande, cor viva', pts: 290, junta: 2, ms: 0, vista: .6 },
   trinta: { nome: '32 bits', era: 'cor granulada, sem contorno', pts: 350, ms: 0, vista: .6 },

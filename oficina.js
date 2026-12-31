@@ -56,17 +56,17 @@ export function fazOficina({ gar, eu, renova, leve, calmo }) {
   for (const [k, [n]] of Object.entries(PARTES)) botao('of-partes', n, () => { parte = k; mostra() }).dataset.k = k
   const paleta = (onde, dele, poe, chave) => { for (const [n, c] of [['Original', ''], ...PALETA]) { const b = botao(onde, '', () => poe(c)); b.dataset.k = c; b.ariaLabel = b.title = n; if (c) b.style.setProperty('--cor', c); else b.textContent = dele }
     const L = document.createElement('label'); L.innerHTML = '<input type="color" aria-label="Outra cor">'; L.title = 'Outra cor'; $(onde).append(L); L.firstChild.oninput = ev => poe(ev.target.value, 'cor' + chave()) }
-  paleta('of-paleta', 'Dele', (c, k) => muda(a => { a[parte] = c }, k, parte === 'corPerola'), () => parte)
+  paleta('of-paleta', 'Original', (c, k) => muda(a => { a[parte] = c }, k, parte === 'corPerola'), () => parte)
   for (const [k, n] of Object.entries(ACABAMENTOS)) botao('of-acab', n, () => pinta_(a => { a.acab = k })).dataset.k = k
   // ---- adesivos, numero e placa ----
   for (const [k, n] of [['faixa', 'Faixas'], ...Object.entries(ZONAS).map(([k, Z]) => [k, Z.nome])]) botao('of-zonas', n, () => poeZona(k)).dataset.k = k
   const naFaixa = () => zona === 'faixa', daZona = () => A.ad[zona] || zonaNova(), arteDe = () => { const q = daZona().arte; return q.startsWith('arte:') ? artes[q.slice(5)] : ARTES[q] }
-  paleta('of-paleta-ad', 'Dela', (c, k) => pinta_(a => { if (naFaixa()) a.corFaixa = c; else a.ad[zona].cor = c }, k), () => 'ad' + zona)
+  paleta('of-paleta-ad', 'Original', (c, k) => pinta_(a => { if (naFaixa()) a.corFaixa = c; else a.ad[zona].cor = c }, k), () => 'ad' + zona)
   const campo = (id, limpa, poe) => { const i = $(id); i.oninput = () => { const v = limpa(i.value); if (i.value !== v) i.value = v; pinta_(a => { a[poe] = v }, id) }; i.onkeydown = ev => { if (ev.key === 'Enter') i.blur() } }
   campo('of-numero', limpaNumero, 'numero'); campo('of-placa', limpaPlaca, 'placa')
   botao('of-pinca', 'Pinça', () => muda(a => { a.pinca = !a.pinca }))
   const cartas = (onde, k, prontas, cheia) => { const c = $(onde), antes = c.scrollLeft; c.replaceChildren(); const poeB = (v, n, img) => { const b = botao(onde, n, () => muda(a => { a[k] = v; }), img); b.dataset.k = v; return b }
-    poeB('', k === 'disco' ? 'O dele' : 'A dele'); const im = botao(onde, 'Seu PNG', () => { alvo = k; $('of-arquivo').click() }); im.dataset.k = '+'; for (const [i, f] of Object.entries(fotos)) if (f.de === k) poeB('foto:' + i, f.nome, f.dado); for (const [v, n, img] of prontas) poeB(v, n, img)
+    poeB('', 'Original'); const im = botao(onde, 'Sua imagem', () => { alvo = k; $('of-arquivo').click() }); im.dataset.k = '+'; for (const [i, f] of Object.entries(fotos)) if (f.de === k) poeB('foto:' + i, f.nome, f.dado); for (const [v, n, img] of prontas) poeB(v, n, img)
     if (cheia) for (const [id, F] of Object.entries(CARROS)) if (id !== eu.id) poeB('de:' + id, F.curto); c.scrollLeft = antes }
   const enche = () => { cartas('of-rodas', 'roda', Object.entries(DESENHOS).map(([v, D]) => [v, D.nome, figura(v)]), true); cartas('of-discos', 'disco', Object.entries(DISCOS).filter(([v]) => v).map(([v, n]) => [v, n, figuraDisco(v)])); encheArtes() }
   let cheiaDe = ''; function encheArtes() { const chave = naFaixa() ? 'faixa' : 'arte' + (A.numero || 7) + Object.keys(artes); if (chave === cheiaDe) return; const c = $('of-artes'), antes = cheiaDe.slice(0, 4) === chave.slice(0, 4) ? c.scrollLeft : 0; cheiaDe = chave; c.replaceChildren(); const poeB = (v, n, img, ao) => { botao('of-artes', n, ao || (() => pinta_(a => { if (naFaixa()) a.faixa = v; else a.ad[zona].arte = v })), img).dataset.k = v }
@@ -76,7 +76,7 @@ export function fazOficina({ gar, eu, renova, leve, calmo }) {
   $('of-apaga-ad').onclick = () => { const i = daZona().arte.slice(5); if (!artes[i]) return; delete artes[i]; poe('artes', artes); pinta_(a => { for (const q of Object.values(a.ad)) if (q.arte === 'arte:' + i) q.arte = '' }); passado.length = 0; mostra() }
   for (const [b, k] of [['of-apaga-r', 'roda'], ['of-apaga-f', 'disco']]) $(b).onclick = () => { const i = A[k].slice(5); if (!fotos[i]) return; delete fotos[i]; poe('fotos', fotos); muda(a => { a[k] = '' }); passado.length = 0; enche(); mostra() }
   $('of-desfaz').onclick = () => { if (!passado.length) return; A = completa(JSON.parse(passado.pop())); ultimo = ''; guarda(); mostra(); refaz() }; $('of-zera').onclick = () => muda(a => Object.assign(a, novo()))
-  $('of-copia').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ carro: eu.id, ajuste: A })); diz('Copiado. É só colar na conversa.') } catch { diz('O navegador não deixou copiar.') } }
+  $('of-copia').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ carro: eu.id, ajuste: A })); diz('Copiado.') } catch { diz('O navegador não deixou copiar.') } }
   gar.mudouZoom = () => { $('of-zoom').hidden = !gar.perto && sec !== 'adesivos' && sec !== 'placa'; $('of-longe').disabled = gar.zoom <= 1.001; $('of-perto').disabled = gar.zoom >= 3.399 }; $('of-perto').onclick = () => gar.aproxima(1.35); $('of-longe').onclick = () => gar.aproxima(1 / 1.35)
   const POSE = { rodas: [1.25, .06, 1, 1.7], freio: [1.25, .06, 1, 1.7], medidas: [1.28, .06, .25, 1], cores: [.72, .13, 0, 1], placa: [PI - .14, .10, 0, 1.75], faixa: [.62, .34, 0, 1.05], P: [1.38, .10, 0, 1.3], L: [2.05, .16, 0, 1.6], C: [.34, .50, 0, 1.4], T: [PI - .55, .62, 0, 1.4], R: [PI - .30, .16, 0, 1.6] }
   function poeZona(k) { zona = k; olha(k); encheArtes(); mostra() }

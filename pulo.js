@@ -3,10 +3,10 @@
 //  camera = cola: metros que ela pode se atrasar da altura do carro (0 = solta, como sempre foi); toque: quanto a tela sente a pancada
 const { abs, atan2, exp, sin, max, min, sign, sqrt } = Math, suave = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 export const PULOS = {
-  padrao: { nome: 'Padrão', diz: 'O seu acerto do laboratório: pulo baixo, câmera colada no carro. Caiu reto, pousa reto; caiu virando ou torto, a traseira escapa.', salto: { impulso: .8, volta: 1.6 }, sai: { graus: 8, tempo: 2.1, falta: .30 }, mola: { outra: [1.2, .45], frente: [1.9, .42], rabo: 1, fundo: 1 }, camera: { cola: .05, toque: .5 } },
+  padrao: { nome: 'Padrão', diz: 'Pulo baixo, com a câmera colada no carro. Caiu reto, pousa reto; caiu virando ou torto, a traseira escapa.', salto: { impulso: .8, volta: 1.6 }, sai: { graus: 8, tempo: 2.1, falta: .30 }, mola: { outra: [1.2, .45], frente: [1.9, .42], rabo: 1, fundo: 1 }, camera: { cola: .05, toque: .5 } },
   realista: { nome: 'Realista', diz: 'Gravidade de verdade até onde a pista deixa. O carro encosta macio e a mola faz o trabalho.', salto: { g: 9.8, arMax: 1.1, pesado: 0, baixa: [.022, .034], perde: .08 }, sai: { graus: 3.5, tempo: 1.2, falta: .15 }, mola: { outra: [1, .8], frente: [1.15, .75], rabo: .3, fundo: 1.1 }, camera: { cola: 0, toque: .5 } },
   cinema: { nome: 'Cinema', diz: 'Voo alto e longo, pancada forte e a traseira bem solta se você cair virando.', salto: { impulso: 1.12, g: 13, arMax: 1.35, pesado: 0, perde: .10 }, sai: { graus: 11, tempo: 2.2, falta: .35 }, mola: { outra: [1.15, .42], frente: [1.8, .36], rabo: 1, fundo: 1.2 }, camera: { cola: .9, toque: 1 } },
-  original: { nome: 'Original', diz: 'O pulo de antes: cai pesado e pousa reto.' } }
+  original: { nome: 'Pesado', diz: 'Cai pesado e pousa reto.' } }
 let atual = PULOS.padrao
 export const pulo = () => atual, usaPulo = id => atual = PULOS[id] || PULOS.padrao
 // A DERRAPADA DO POUSO: nasce sem degrau, chega ao pico, passa um pouco para o outro lado e alinha. u = 1 e o fim do tempo

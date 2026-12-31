@@ -185,7 +185,7 @@ export function fazTerreno(e0, passo = 6) {
     for (let j = max(0, cj - R); j <= min(nz - 1, cj + R); j++) for (let i = max(0, ci - R), c = j * nx + i; i <= min(nx - 1, ci + R); i++, c++) { const x = x0 + i * passo, z = z0 + j * passo, d = hypot(x - fx, z - fz); if (d > 230 || dist[c] < 0) continue
       const lado = suave(230, 150, d), degrau = (ruido(x * .045 + 3, z * .045 + 7) - .5) * PROMONTORIO.degraus + (ruido(x * .11, z * .11 + 4) - .5) * PROMONTORIO.degraus * .45 // os lados quebrados
       let a = h[c] + degrau * lado * suave(-.15, .25, (h[c] - corte + 40) / 80); if (a > corte) a = corte + (a - corte) * .12 + 1.6 * (ruido(x * .07, z * .07) - .5) /* o plato */; h[c] = min(a, teto[c]) } }
-  terraplana(e0, { h, nx, nz, x0, z0, passo, dist })
+  terraplana(e0, { h, nx, nz, x0, z0, passo, dist, perto })
   if (/^rodovia/.test(e0.id || '') && e0.mar != null) { const mar = e0.mar, comp = new Int32Array(nx * nz).fill(-1), tam = []; for (let s = 0; s < nx * nz; s++) { if (comp[s] >= 0 || h[s] <= mar) continue; const id = tam.length, pilha = [s]; let n = 0; comp[s] = id
       while (pilha.length) { const k = pilha.pop(); n++; const i = k % nx, j = (k / nx) | 0; for (const q of [i + 1 < nx ? k + 1 : -1, i > 0 ? k - 1 : -1, j + 1 < nz ? k + nx : -1, j > 0 ? k - nx : -1]) if (q >= 0 && comp[q] < 0 && h[q] > mar) { comp[q] = id; pilha.push(q) } } tam.push(n) }
     for (let k = 0; k < nx * nz; k++) if (comp[k] >= 0 && tam[comp[k]] < 2000) h[k] = mar - 1.5 }
@@ -259,7 +259,7 @@ function plantaNaRodovia(e, t) {
   if (JANELAS_DO_MAR.liga && e.metro) { let k = 0; for (const o of L) { if (TAPA.test(o.tipo)) { const kk = t.perto[t.celula(o.x, o.z)], m = e.metro(kk % e.N), q = (o.x - e.x[kk]) * -e.tz[kk] + (o.z - e.z[kk]) * e.tx[kk]
         if (q * e.s < 0 && JANELAS_DO_MAR.trechos.some(([a, b]) => m > a && m < b)) continue } L[k++] = o } L.length = k }
   if (e.fazenda) { let k = 0, v = 0; for (const o of L) { const kk = t.perto[t.celula(o.x, o.z)] % e.N, m = e.metro(kk), q = ((o.x - e.x[kk]) * -e.tz[kk] + (o.z - e.z[kk]) * e.tx[kk]) * e.s, fila = q > 0 && q < 17, p = e.fazenda.perto(o.x, o.z, 13); if (p) continue
-      if (q > 0 && dentroDe(CAMPO, o.x, o.z) && !(fila && /ipe/.test(o.tipo) && m < 1235)) { if (!(fila && /capim|hortensia/.test(o.tipo) && m < 1380)) continue } if (q > 0 && m > 1235 && m < 1560 && q < 60 && !/capim|hortensia/.test(o.tipo)) continue; L[k++] = o } L.length = k }
+      if (q > 0 && dentroDe(CAMPO, o.x, o.z) && !(fila && /ipe/.test(o.tipo) && m < 1105)) { if (!(fila && /capim|hortensia/.test(o.tipo) && m < 1200)) continue } if (q > 0 && m > 1105 && m < 1560 && q < 60 && !/capim|hortensia/.test(o.tipo)) continue; L[k++] = o } L.length = k }
   { const A = ondeAviao(e); if (A) { const ux = A.x - A.vx, uz = A.z - A.vz, uu = ux * ux + uz * uz, naVista = (x, z) => { const s = lim(((x - A.vx) * ux + (z - A.vz) * uz) / uu, 0, 1); return hypot(x - A.vx - ux * s, z - A.vz - uz * s) < AVIAO.corredor && s > .25 }
       let k = 0; for (const o of L) { const longe = hypot(o.x - A.x, o.z - A.z); if ((longe < AVIAO.limpa && !/capim|pedra/.test(o.tipo)) || (naVista(o.x, o.z) && !/capim/.test(o.tipo))) continue; L[k++] = o } L.length = k
       const fx = sin(A.giro), fz = cos(A.giro), poe_ = (tipo, x, z) => { const p = naPista(e, x, z, A.i); if (abs(p.q) - (p.q > 0 ? p.dir : p.esq) > 6 && !(tipo !== 'capim' && naVista(x, z))) nasce(tipo, x, z, p) }
@@ -287,3 +287,5 @@ export function pecasNoSertao(e, t, menos = 1) {
     const y = solo(t, p, x, z); L.push({ x, y, z, tipo, tam: tipo === 'pedra' ? .6 + .7 * s3 : .8 + .35 * s3, gira: r() * 2 * PI, qual: floor(r() * 6) /* qual das 6 pedras */, longe: a }) }
   return L
 }
+
+export function cabeNaMae(e, c, i0) { const ME = e.muroE || e.esq, MD = e.muroD || e.dir, N = e.N, f = Math.cos(c.h), g = Math.sin(c.h); for (const [a, b] of [[2.3, 1], [2.3, -1], [-2.3, 1], [-2.3, -1]]) { const x = c.x + f * a - g * b, z = c.z + g * a + f * b, p = naPista(e, x, z, i0), k = ((Math.round(p.i) % N) + N) % N; if (p.q > MD[k] - .05 || -p.q > ME[k] - .05) return false } return true }

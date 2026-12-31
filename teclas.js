@@ -1,7 +1,7 @@
 // AS TECLAS, num lugar so: o jogo, a tela de controles e as letras do menu leem daqui. Mudou aqui, mudou nos tres.
 const PADRAO = { // acao: [tecla principal, outras que tambem valem]
   gas: ['KeyW', 'ArrowUp'], freio: ['KeyS', 'ArrowDown'], esq: ['KeyA', 'ArrowLeft'], dir: ['KeyD', 'ArrowRight'], mao: ['Space'], nitro: ['ShiftLeft', 'KeyN', 'KeyX', 'Enter', 'Tab'], tras: ['KeyB', 'KeyQ'],
-  volta: ['KeyR'], pisca: ['KeyF'], farois: ['KeyE'] , camera: ['KeyC'], outro: ['KeyV'], garagem: ['KeyG'], pausa: ['KeyP'], hud: ['KeyH'], visual: ['KeyT'], chuva: ['KeyK'], noite: ['KeyO'], antiga: ['KeyJ'], nivel: ['KeyU'], piloto: ['KeyI'], som: ['KeyM'], embalo: ['KeyL'], ritmo: ['KeyY'], ape: ['KeyZ'], setaE: ['Comma'], setaD: ['Period'], alerta: ['Slash'] }
+  volta: ['KeyR'], pisca: ['KeyF'], farois: ['KeyE'] , camera: ['KeyC'], outro: ['KeyV'], garagem: ['KeyG'], pausa: ['KeyP'], hud: ['KeyH'], visual: ['KeyT'], chuva: ['KeyK'], noite: ['KeyO'], nivel: ['KeyU'], piloto: ['KeyI'], som: ['KeyM'], embalo: ['KeyL'], ritmo: ['KeyY'], ape: ['KeyZ'], setaE: ['Comma'], setaD: ['Period'], alerta: ['Slash'] }
 const APERTADA = new Set(['gas', 'freio', 'esq', 'dir', 'mao', 'nitro', 'tras'])
 // SEGURA = vale enquanto esta apertada. ACAO = um toque, uma vez. As duas saem de "suas" e sao refeitas no lugar: quem guardou a referencia continua certo
 export const SEGURA = {}, ACAO = {}
@@ -33,13 +33,13 @@ function originaisSemGravar() { for (const a in PADRAO) suas[a] = [...PADRAO[a]]
 export const GRUPOS = [
   { curto: 'Pilotagem e luzes', blocos: [
     { titulo: 'Pilotagem', linhas: [['Acelerar', ['gas']], ['Frear e dar ré', ['freio']], ['Virar', ['esq', 'dir']], ['Freio de mão', ['mao']], ['Nitro', ['nitro'], { classe: 'so-nitro' }], ['Olhar para trás', ['tras']], ['Voltar à pista', ['volta']]] },
-    { titulo: 'Luzes', linhas: [['Lampejo (3 piscadas), desafiar', ['pisca']], ['Farol baixo, alto, apagado', ['farois']], ['Setas', ['setaE', 'setaD']], ['Pisca-alerta', ['alerta']]] }] },
+    { titulo: 'Luzes', linhas: [['Lampejo (desafia no Passeio)', ['pisca']], ['Farol baixo, alto, apagado', ['farois']], ['Setas', ['setaE', 'setaD']], ['Pisca-alerta', ['alerta']]] }] },
   { curto: 'Câmera e a pé', blocos: [
     { titulo: 'Câmera', linhas: [['Trocar a câmera', ['camera']], ['Ver outro carro', ['outro']], ['Girar', ['=Arrastar']], ['Aproximar', ['=Rodinha']]] },
     { titulo: 'A pé', nota: 'Só no Passeio', linhas: [['Sair e entrar no carro', ['ape']], ['Andar', ['gas', 'esq', 'freio', 'dir']], ['Correr', ['nitro']]] }] },
   { curto: 'Clima e sistema', blocos: [
     { titulo: 'Clima e visual', linhas: [['Chuva', ['chuva']], ['Noite', ['noite']], ['Visual', ['visual']], ['Efeitos de velocidade', ['embalo']], ['Painel na tela', ['hud']]] },
-    { titulo: 'Sistema', linhas: [['Pausar', ['=Esc', 'pausa']], ['Garagem', ['garagem']], ['Som', ['som']], ['Piloto automático', ['piloto']], ['Ritmo do piloto', ['ritmo']], ['Nível dos rivais', ['nivel']], ['Direção antiga', ['antiga']]] }] }]
+    { titulo: 'Sistema', linhas: [['Pausar', ['=Esc', 'pausa']], ['Menu inicial', ['garagem']], ['Som', ['som']], ['Piloto automático', ['piloto']], ['Ritmo do piloto', ['ritmo']], ['Nível dos rivais', ['nivel']]] }] }]
 export const nomeDaAcao = a => ({ esq: 'Virar à esquerda', dir: 'Virar à direita', setaE: 'Seta esquerda', setaD: 'Seta direita' })[a] || GRUPOS.flatMap(g => g.blocos.flatMap(b => b.linhas)).find(l => l[1].includes(a))[0]
 export function tambem() { const setas = ['gas', 'freio', 'esq', 'dir'], juntas = setas.every(a => suas[a].length === 2 && suas[a][1].startsWith('Arrow')), L = Object.keys(suas).filter(a => suas[a].length > 1 && !(juntas && setas.includes(a))).map(a => `${suas[a].slice(1).map(nomeDaTecla).join(' ')} (${nomeDaAcao(a).toLowerCase()})`); if (juntas) L.unshift('setas (dirigir)'); return L.length ? 'Também valem: ' + L.join(', ') + '.' : '' }
 export function escreveTeclas(menu) { for (const k of menu.querySelectorAll('kbd[data-acao]')) k.textContent = nomeDaTecla(teclaDe(k.dataset.acao)) }

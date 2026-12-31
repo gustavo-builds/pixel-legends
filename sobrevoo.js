@@ -9,10 +9,10 @@ const { sin, cos, max, min, atan2, round, floor, exp, tan, PI } = Math, lim = (v
 
 // os trechos da Rodovia, em metros da volta (mesmos limites do diagnostico em pixel-legends/rodovia-diagnostico)
 export const TRECHOS_DA_RODOVIA = [[0, 230, 'Largada'], [230, 745, 'Campo'], [745, 975, 'Túnel'], [975, 1420, 'Ipês'], [1420, 2440, 'Descida da mata'], [2440, 3190, 'Praia'], [3190, 3480, 'Penhasco'], [3480, 4180, 'Planalto das araucárias'], [4180, 5300, 'Pinheiral'], [5300, 1e9, 'Largada']]
-export const TEMPOS = [['Sol', {}], ['Fim de tarde', { tarde: true }], ['Noite', { noite: true }], ['Chuva de dia', { chuva: true }], ['Chuva no fim de tarde', { tarde: true, chuva: true }], ['Chuva de noite', { noite: true, chuva: true }]]
+export const TEMPOS = [['Dia', {}], ['Fim de tarde', { tarde: true }], ['Noite', { noite: true }], ['Dia com chuva', { chuva: true }], ['Fim de tarde com chuva', { tarde: true, chuva: true }], ['Noite com chuva', { noite: true, chuva: true }]]
 const PERTO = 6, LONGE = 2000, FOV = 50, SOLTO = 1000
 
-export function fazSobrevoo({ cam, mundo, entra, sai, tempo, nomeDoTempo, limpo }) {
+export function fazSobrevoo({ pode = () => true , cam, mundo, entra, sai, tempo, nomeDoTempo, limpo }) {
   const S = { ativo: false, T: new THREE.Vector3(), D: 1500, yaw: 0, pitch: 1.35, arrasta: null, espaco: false, teclas: new Set(), i: -1, far: 0 }
   const css = document.createElement('style'); css.textContent = `
 body.sobrevoo > *:not(#palco):not(#sv) { visibility: hidden !important }
@@ -81,7 +81,7 @@ body.sobrevoo #sv { display: block }
   addEventListener('gesturestart', ev => { if (S.ativo) ev.preventDefault() }, true)
 
   // TECLAS: atalhos escondidos. Espaco segurado + arrastar = mover (como no Figma; o arrastar ja move, o Espaco so nao atrapalha)
-  addEventListener('keydown', ev => { if (!S.ativo) { if (ev.code === 'F2' && !ev.repeat) { ev.preventDefault(); ev.stopImmediatePropagation(); liga() } return }
+  addEventListener('keydown', ev => { if (!S.ativo) { if (ev.code === 'F2' && !ev.repeat && pode()) { ev.preventDefault(); ev.stopImmediatePropagation(); liga() } return }
     if (ev.target.closest?.('#sv .botoes') && /^(Enter|NumpadEnter|Tab)$/.test(ev.code)) return
     ev.preventDefault(); ev.stopImmediatePropagation(); if (ev.code === 'Space') { S.espaco = true; return } S.teclas.add(ev.code); if (ev.repeat) return
     if (ev.code === 'Escape' || ev.code === 'F2') desliga(); else if (ev.code === 'PageUp') { pula(1); poeCamera(); escreve() } else if (ev.code === 'PageDown') { pula(-1); poeCamera(); escreve() } else if (ev.code === 'Home') { vistaDeCima(); poeCamera(); escreve() }

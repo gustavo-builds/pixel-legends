@@ -32,7 +32,7 @@ const CENAS = [
   { de: 2195, ate: 2325, lado: 'morro', cada: 10.4, perto: [4.4, 8], tipos: { nogueira: 6, faia: 3, aveleira: 2 }, fundo: { nogueira: 3, faia: 4 } },
   { de: 2325, ate: 2440, lado: 'morro', cada: 15.2, perto: [5.5, 13], tipos: { acacia: 6, aveleira: 4 }, fundo: { acacia: 4, carpino: 3 } } ]
 const SECA = { metro: 1948, lado: 'mar', fora: 6.5, tam: 1.05, limpo: 13 } // a arvore seca: metro, da beira, e quantos metros em volta ficam sem arvore alta
-const VOLTA_DA_FAZENDA = { de: 2070, ate: 2186, lado: 'morro', fora: 11 } // onde a estrada de terra da fazenda (fazenda-pista.js) volta para a pista, metro 2154: nesse pedaco, ate tantos metros da beira, nada nasce. Quem volta ve quem vem, e quem vem ve quem volta
+const VOLTA_DA_FAZENDA = { de: 2070, ate: 2300, lado: 'morro', fora: 24 } // onde a estrada de terra da fazenda (fazenda-pista.js) volta para a pista, metro 2172: nesse pedaco, ate tantos metros da beira, nada nasce. Quem volta ve quem vem, e quem vem ve quem volta
 const RAMPA = 26 // m em que uma cena vai virando a outra
 // L = a lista do jogo; e a pista, t o terreno; f = as contas de estrada.js (dado, naPista, solo, mix, ruidos)
 export function plantaDescida(e, t, L, { dado, naPista, solo, mix, ruidos }) {

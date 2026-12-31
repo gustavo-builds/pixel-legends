@@ -6,7 +6,7 @@ import { VEICULOS } from './transito.js'
 import { altoDaPista, naChegada, naPista, suave, aperto } from './estrada.js'
 const { abs, min, max, sin, cos, hypot, random, PI, floor, round } = Math, PROPS = { ...PECAS, ...VEICULOS }
 // quantas obras em cada pista e o que elas tem. fecha = metros de asfalto que os cones tomam; barreira = so onde o carro nao passa de lado
-const SEM_OBRA = [[2330, 2640], [1150, 1560], [2020, 2280]]
+const SEM_OBRA = [[2020, 2640], [1040, 1560]]
 const PLANO = { campo: { quantas: 2, fecha: 2.5, soltos: [[8, 5], [26, 9], [44, 5], [62, 9]] /* slalom */, barreira: false }, rodovia: { quantas: 6, espaco: 380, semTransito: 4 /* as quatro de antes do transito: as outras duas so entram com ele */, linha: 1.5, /* o tracado passa perto, no lado de la: quem erra um pouco ou briga por posicao leva cone */ fecha: 3.9, soltos: [[12, 3.1], [21, 2.2], [30, 3.3], [38, .9], [47, 2.7], [56, 1.7]], barreira: true }, serra: { quantas: 3, fecha: 1.5, soltos: [[16, 3.4], [31, 2.1], [45, 3.8]], barreira: false }, sertao: { quantas: 0, fecha: 2, soltos: [], barreira: false }  }, COMPRE = 64 // metros de cada obra
 const MB = { m: .62, y: .4, tira: .035, raio: .55 }, LEVES = { cone: { m: 1, y: .35 }, tambor: { m: .7, y: .5 }, cavalete: { m: .6, y: .5 }, desvio: { m: .5, y: .8 }, barreira: MB, barreiraB: MB, seta: { m: .4, y: .9, tira: .10, raio: .8 }, carro: { m: .34, y: 0, tira: .26, raio: 2.2, largo: .95, roda: true }, van: { m: .24, y: 0, tira: .34, raio: 2.6, largo: 1.05, roda: true }, guincho: { m: .2, y: 0, tira: .38, raio: 2.6, largo: 1.1, roda: true } } // m: quanto da velocidade do carro a peca leva; y: meio da altura; tira: quanto o carro perde; roda: veiculo parado, que nao voa: leva o tranco, escorrega e gira no chao
 
@@ -20,7 +20,7 @@ export function ondeTemObra(e) {
   return L.sort((a, b) => a.i - b.i) }
 
 export function ondeTemIlha(e, zonas) { if (!e.voltas) return []; const N = e.N, le = i => ((i % N) + N) % N, longe = (i, j, d) => { const a = abs(le(i) - le(j)); return min(a, N - a) * e.passo > d }, L = [], boas = []
-  for (let i = 0; i < N; i += 3) { if (e.metro && /^rodovia/.test(e.id || '') && (m => m > 1150 && m < 1560 || m > 2020 && m < 2280)(e.metro(le(i)))) continue; if (!longe(i, 0, 260) || !longe(i, e.alto, 200) || !longe(i, e.vitrine, 120) || !e.saltos.every(s => longe(i, s, 220)) || le(i) > e.tunel.a - 80 && le(i) < e.tunel.b + 80 || !zonas.every(z => longe(i, z.i + 16, 190))) continue
+  for (let i = 0; i < N; i += 3) { if (e.metro && /^rodovia/.test(e.id || '') && (m => m > 1040 && m < 1560 || m > 2020 && m < 2480)(e.metro(le(i)))) continue; if (!longe(i, 0, 260) || !longe(i, e.alto, 200) || !longe(i, e.vitrine, 120) || !e.saltos.every(s => longe(i, s, 220)) || le(i) > e.tunel.a - 80 && le(i) < e.tunel.b + 80 || !zonas.every(z => longe(i, z.i + 16, 190))) continue
     let folga = 99, torto = 0; for (let j = -45; j < 28; j++) { const c = le(i + j); torto = max(torto, abs(e.k[c])); if (j > -14 && j < 26) folga = min(folga, abs(e.linha[c])); if (aperto(e, c) > 0) folga = 0 } if (torto < 1 / 235 && folga > 5.2) boas.push({ i, folga }) }
   for (const b of boas.sort((a, b) => b.folga - a.folga)) if (L.length < 3 && L.every(o => longe(o.i, b.i, 600))) L.push({ i: b.i, lado: 1, ilha: true })
   return L }

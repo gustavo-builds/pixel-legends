@@ -8,7 +8,7 @@ const VIRAR = { arrastar: 'Arraste para os lados', setas: 'Toque nas setas', inc
 const NO_CARRO = vira => [
   zona('velo', 'Velocímetro', 'Toque: piscar o farol'), zona('topo', 'Pausa, câmera e visual', 'Um toque em cada botão'),
   zona('cam', 'Pista', 'Arraste: girar a câmera. Dois dedos: aproximar'),
-  zona('luz', 'Setas, alerta e farol', 'Lampejo: 3 piscadas. Farol: baixo, alto, apagado', true), zona('mao', 'Freio de mão'), zona('nitro', 'Nitro'),
+  zona('luz', 'Setas, alerta e farol', 'Lampejo: 3 piscadas. Farol: baixo, alto, apagado'), zona('mao', 'Freio de mão'), zona('nitro', 'Nitro'),
   zona('vira', 'Virar', VIRAR[vira]), zona('freio', 'Freio', 'Deslize para cima: freio de mão'), zona('gas', 'Acelerar', 'Dois toques: nitro. Desça o dedo: menos força')]
 const A_PE = () => [
   zona('olha', 'Metade direita', 'Arraste: girar a câmera. Dois dedos: aproximar'), zona('anda', 'Metade esquerda', 'Arraste: andar. Até a beirada: correr'),
@@ -30,7 +30,6 @@ export function fazAjuda(caixa, { vira, aoFechar, aoTrocar = () => { } }) {
   const marca = (g, i) => [...g.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i))
   const aparelho = escolhas('Aparelho', ['Celular', 'Teclado'], i => { modo = i ? 'teclado' : 'celular'; mostra() })
   const partes = { celular: escolhas('Situação', ['No carro', 'A pé'], i => { parte.celular = i; mostra() }), teclado: escolhas('Grupo de teclas', GRUPOS.map(g => g.curto), i => { parte.teclado = i; mostra() }) }
-  partes.celular.lastElementChild.append(novo())
   const titulo = el('h2', '', 'Controles'), fecha = el('button', 'fecha', 'Fechar'), corpo = el('div', 'corpo'); titulo.id = 't-ajuda'; fecha.type = 'button'
   fecha.onclick = () => aoFechar(); caixa.append(el('header', '', titulo, aparelho, fecha), partes.celular, partes.teclado, corpo, rodape)
   function mostra() {

@@ -4,5 +4,6 @@ export const BASE = {
   modos: ['corrida', 'passeio', 'assistir'],
   pistas: ['rodovia'],
   oficina: true,
+  menu: true,                       // a tela inicial nova, no pe do morro do farol (menu.js). false: a garagem antiga, na orla
   filtros: false,                   // Limpo, CRT e VHS. Sem a escolha, fica sempre Limpo
 }
